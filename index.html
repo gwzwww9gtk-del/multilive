@@ -9,12 +9,31 @@
 header{max-width:900px;margin:0 auto;padding:18px 2px 12px}.version{font-size:11px;color:#c9a5e8;margin-top:2px}h1{font-size:23px;margin:0 0 5px}p{color:var(--muted);line-height:1.4;margin:6px 0}.notice{background:#24202d;border:1px solid #49385a;border-radius:12px;padding:10px 12px;font-size:13px;margin:12px 0}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.btn{border:1px solid var(--line);border-radius:10px;background:#292c37;color:var(--text);padding:10px 12px;font-weight:600;font-size:13px}.btn.primary{background:#70439a;border-color:#9567bd}.grid{max-width:900px;margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:13px;overflow:hidden}.tilehead{display:flex;align-items:center;justify-content:space-between;padding:8px 9px;gap:5px}.num{font-size:12px;color:var(--muted);font-weight:700}.room{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:75%}.screen{position:relative;background:#08090d;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}.screen{overflow:hidden}.screen iframe{position:absolute;top:0;left:0;width:333.333%;height:333.333%;transform:scale(.3);transform-origin:top left;border:0}body.video-only .screen iframe{transform:scale(.3)}.preview-image{width:100%;height:100%;object-fit:cover;display:block}.preview-screen{cursor:pointer}.screen-mode{position:absolute;z-index:5;top:7px;right:7px;border:1px solid #ffffff66;border-radius:8px;background:#171922dd;color:#fff;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;display:none}body.no-frames .screen-mode{display:block}.empty{text-align:center;padding:8px;color:#9294a1;font-size:12px}.controls{padding:8px;display:flex;gap:6px}.controls input{min-width:0;width:100%;background:#101116;border:1px solid var(--line);border-radius:8px;color:white;padding:10px;font-size:13px}.controls button{flex:none}.size-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px;font-size:12px;color:var(--muted);background:#171922;border-top:1px solid var(--line)}.size-controls label{display:flex;flex-direction:column;gap:4px;min-width:0}.size-controls select{width:100%;background:#101116;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:6px;font-size:12px}.size-controls input{display:block;width:100%;min-width:0;min-height:24px;accent-color:#b77be6;touch-action:pan-y}.size-controls output{font-size:12px;color:var(--text);font-weight:600}.tile{justify-self:center;width:var(--tile-width,100%);max-width:none}.screen.custom-height{aspect-ratio:auto;height:var(--screen-height)}body.no-frames{padding-left:0;padding-right:0}body.no-frames .grid{gap:0;max-width:none}body.no-frames .tile{border:0;border-radius:0;box-shadow:none}body.no-frames .screen{border:0;border-radius:0}body.no-frames .tilehead{padding:5px 7px}body.no-frames .size-controls{border-top:0}body.no-frames .tilehead,body.no-frames .controls,body.no-frames .links,body.no-frames .size-controls{display:none}.links{display:flex;justify-content:space-between;padding:0 9px 9px;font-size:12px}.links a{color:var(--accent);text-decoration:none}.foot{max-width:900px;margin:14px auto;color:var(--muted);font-size:12px;line-height:1.5}
 @media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.screen{aspect-ratio:16/10}}
+
+.discover{max-width:900px;margin:22px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.discover h2{font-size:18px;margin:0 0 5px}.discover p{font-size:13px}
+.discover-search{display:flex;gap:7px;margin:12px 0}.discover-search input{flex:1;min-width:0;background:#101116;border:1px solid var(--line);border-radius:9px;color:white;padding:11px;font-size:14px}
+.discover-status{font-size:12px;color:var(--muted);min-height:18px;margin:8px 0}
+.discover-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.discover-card{min-width:0;background:#12141b;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.discover-card img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#08090d}
+.discover-card .info{padding:8px}.discover-card strong{font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.discover-card small{display:block;color:var(--muted);font-size:11px;margin:3px 0 7px}
+.discover-card button{width:100%;padding:8px 6px;font-size:12px}
+@media(min-width:650px){.discover-results{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style></head>
 <body>
 <header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 2.0 · Lecteurs extensibles</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger tous les salons</button><button class="btn" id="addReader">+ Ajouter un lecteur</button><button class="btn" id="clearAll">Effacer les lecteurs</button><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
 <main class="grid" id="grid"></main>
+<section class="discover" id="discover">
+ <h2>Découvrir des salons</h2>
+ <p>Recherche les salons publics en direct des catégories Femme et Couple à partir d’un tag Chaturbate (sans le # si tu préfères).</p>
+ <div class="discover-search"><input id="tagSearch" type="search" placeholder="Ex. latina, dance, feet…" autocomplete="off"><button class="btn primary" id="searchTag">Rechercher</button></div>
+ <div class="discover-status" id="discoverStatus">Entre un tag pour rechercher des salons.</div>
+ <div class="discover-results" id="discoverResults"></div>
+</section>
 <div class="foot">Les pseudonymes sont mémorisés dans le navigateur de cet appareil. Cette page ne collecte ni ne transmet tes saisies à un service tiers ; les lecteurs se connectent directement à Chaturbate. Réservé aux adultes (18+).</div>
 <script>
 const KEY='multistream_cb_rooms_v1';
@@ -109,4 +128,67 @@ document.getElementById('clearAll').addEventListener('click',()=>{
  save();
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)ids.forEach(i=>{if(previewNames[i]&&activeLive!==i)refreshPreview(i);});});
+
+// Découverte : utilise la liste publique des salons Chaturbate, puis filtre les sujets par hashtag.
+const discoverStatus=document.getElementById('discoverStatus');
+const discoverResults=document.getElementById('discoverResults');
+const tagInput=document.getElementById('tagSearch');
+let discoverBusy=false;
+function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function roomTagsText(room){return [room.room_subject,room.subject,room.tags,room.room_tags].flat().filter(Boolean).join(' ').toLowerCase();}
+function matchesTag(room,tag){
+ const txt=roomTagsText(room), escaped=tag.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ return new RegExp('(^|[^a-z0-9_])#?'+escaped+'([^a-z0-9_]|$)','i').test(txt);
+}
+async function fetchGenderRooms(gender,tag){
+ const found=[];
+ for(let offset=0;offset<270;offset+=90){
+  const url='https://chaturbate.com/api/ts/roomlist/room-list/?genders='+gender+'&limit=90&offset='+offset;
+  const response=await fetch(url,{mode:'cors',credentials:'omit',headers:{'Accept':'application/json'}});
+  if(!response.ok)throw new Error('Réponse Chaturbate : '+response.status);
+  const data=await response.json(),rooms=Array.isArray(data.rooms)?data.rooms:[];
+  found.push(...rooms.filter(r=>r&&r.username&&matchesTag(r,tag)));
+  if(rooms.length<90||found.length>=24)break;
+ }
+ return found;
+}
+function addDiscoveredRoom(username){
+ const id=nextId++;ids.push(id);names[id]=clean(username);save();makeTile(id);
+ const input=document.getElementById('name'+id);if(input){input.value=names[id];load(id);}
+ document.getElementById('tile'+id)?.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function renderDiscoverRooms(rooms){
+ discoverResults.innerHTML='';
+ const unique=[...new Map(rooms.map(r=>[String(r.username).toLowerCase(),r])).values()].slice(0,24);
+ if(!unique.length){discoverStatus.textContent='Aucun salon trouvé pour ce tag dans les résultats consultés.';return;}
+ discoverStatus.textContent=unique.length+' salon(s) trouvé(s) · Femme et Couple mélangés.';
+ unique.forEach(room=>{
+  const username=String(room.username),subject=String(room.room_subject||room.subject||'');
+  const viewers=room.num_viewers??room.viewers??null;
+  const card=document.createElement('article');card.className='discover-card';
+  const img=document.createElement('img');img.alt='Aperçu de '+username;img.loading='lazy';img.src=previewUrl(username);img.onerror=()=>{img.style.display='none';};
+  const info=document.createElement('div');info.className='info';
+  const title=document.createElement('strong');title.textContent=username;
+  const detail=document.createElement('small');detail.textContent=(viewers!==null?viewers+' spectateurs · ':'')+subject;
+  const add=document.createElement('button');add.className='btn primary';add.textContent='+ Ajouter un lecteur';add.addEventListener('click',()=>addDiscoveredRoom(username));
+  info.append(title,detail,add);card.append(img,info);discoverResults.append(card);
+ });
+}
+async function searchDiscover(){
+ const tag=tagInput.value.trim().replace(/^#+/,'').toLowerCase();
+ if(!tag){discoverStatus.textContent='Indique un tag à rechercher.';tagInput.focus();return;}
+ if(!/^[a-z0-9_]{1,40}$/.test(tag)){discoverStatus.textContent='Utilise un tag simple, sans espace ni ponctuation.';return;}
+ if(discoverBusy)return;
+ discoverBusy=true;discoverResults.innerHTML='';discoverStatus.textContent='Recherche des salons Femme et Couple…';
+ try{
+  const [female,couples]=await Promise.all([fetchGenderRooms('f',tag),fetchGenderRooms('c',tag)]);
+  renderDiscoverRooms([...female,...couples]);
+ }catch(error){
+  discoverStatus.textContent='La recherche intégrée est bloquée ou indisponible depuis GitHub Pages. Tu peux ouvrir la recherche officielle Chaturbate pour ce tag.';
+  const link=document.createElement('a');link.href='https://chaturbate.com/tags/'+encodeURIComponent(tag)+'/';link.target='_blank';link.rel='noopener';link.textContent='Ouvrir #'+tag+' sur Chaturbate ↗';link.style.color='var(--accent)';discoverResults.append(link);
+ }finally{discoverBusy=false;}
+}
+document.getElementById('searchTag').addEventListener('click',searchDiscover);
+tagInput.addEventListener('keydown',e=>{if(e.key==='Enter')searchDiscover();});
+
 </script></body></html>
