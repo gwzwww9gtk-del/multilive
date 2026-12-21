@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v2.0</title>
+<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v2.4</title>
 <style>
 :root{color-scheme:dark;--bg:#101116;--panel:#1b1d25;--line:#303340;--muted:#a7a9b5;--accent:#d9a7ff;--text:#f6f3fa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 12px calc(18px + env(safe-area-inset-bottom))}
@@ -20,28 +20,29 @@ header{max-width:900px;margin:0 auto;padding:18px 2px 12px}.version{font-size:11
 
 
 
-@media(max-width:600px){.discover iframe{height:560px}}
+@media(max-width:600px){.discover-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 2.3 · Recherche par mots-clés</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 2.4 · Découverte API</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger tous les salons</button><button class="btn" id="addReader">+ Ajouter un lecteur</button><button class="btn" id="clearAll">Effacer les lecteurs</button><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
 <main class="grid" id="grid"></main>
 <section class="discover" id="discover">
  <h2>Découvrir des salons</h2>
- <p>Recherche les salons Chaturbate avec le mot-clé saisi. La recherche générale est mélangée ; tu peux aussi isoler Femme ou Couple.</p>
+ <p>Récupération des salons publics, puis filtrage des pseudos et tags dans cette page. La disponibilité dépend de l'accès autorisé par Chaturbate.</p>
  <div class="discover-search">
-  <input id="tagSearch" type="search" placeholder="Tag à rechercher : latina, dance…" autocomplete="off">
-  <button class="btn primary" id="searchTag">Rechercher</button><button class="btn" id="openExternal">Nouvel onglet ↗</button>
+  <input id="tagSearch" type="search" value="new" placeholder="Mot-clé : new, latina, dance…" autocomplete="off">
+  <button class="btn primary" id="searchTag">Rechercher</button>
  </div>
  <div class="discover-search">
+  <button class="btn" id="discoverAll">Tous</button>
   <button class="btn" id="discoverFemale">Femme</button>
   <button class="btn" id="discoverCouple">Couple</button>
-  <button class="btn" id="discoverTags">Tags Chaturbate</button>
+  <button class="btn" id="loadMoreRooms">Plus de salons</button>
  </div>
- <div class="discover-status" id="discoverStatus">Si Chaturbate autorise l’affichage intégré, les résultats apparaîtront ci-dessous. Sinon, le bouton ouvrira la page dans un nouvel onglet.</div>
- <iframe id="discoverFrame" title="Découverte Chaturbate" src="https://chaturbate.com/tags/" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; fullscreen"></iframe>
- <p class="discover-note">Pour ajouter un salon, colle son URL complète ou son pseudo dans le champ d’un nouveau lecteur. Le navigateur ne permet pas à cette page de lire automatiquement les liens cliqués dans le site Chaturbate intégré.</p>
+ <div class="discover-status" id="discoverStatus">Appuie sur Rechercher pour charger les salons publics.</div>
+ <div class="discover-grid" id="discoverGrid"></div>
+ <p class="discover-note">Touche une vignette pour ajouter automatiquement ce pseudo à un nouveau lecteur de la grille principale. Si l'accès direct à l'API est refusé par Chaturbate, un message l'indiquera.</p>
 </section>
 <div class="foot">Les pseudonymes sont mémorisés dans le navigateur de cet appareil. Cette page ne collecte ni ne transmet tes saisies à un service tiers ; les lecteurs se connectent directement à Chaturbate. Réservé aux adultes (18+).</div>
 <script>
@@ -144,26 +145,111 @@ document.getElementById('clearAll').addEventListener('click',()=>{
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)ids.forEach(i=>{if(previewNames[i]&&activeLive!==i)refreshPreview(i);});});
 
-// Découverte intégrée : seul ce panneau navigue sur Chaturbate.
-const discoverFrame=document.getElementById('discoverFrame');
+// Découverte native via la liste publique Chaturbate.
 const discoverStatus=document.getElementById('discoverStatus');
 const tagInput=document.getElementById('tagSearch');
-let discoverGender='female';
-function openDiscover(){
- const tag=tagInput.value.trim().replace(/^#+/,'');
- let url='https://chaturbate.com/?keywords='+encodeURIComponent(tag)+'&ref=all';
- discoverFrame.src=url;
- discoverStatus.textContent='Recherche ouverte dans le panneau. Si Chaturbate bloque l’intégration, utilise le bouton ci-dessous pour l’ouvrir dans un onglet.';
+const discoverGrid=document.getElementById('discoverGrid');
+let discoverGender='';
+let discoverOffset=0;
+let discoverRooms=[];
+let discoverBusy=false;
+const ROOM_API='https://chaturbate.com/api/ts/roomlist/room-list/';
+function roomUsername(room){
+ return room?.username || room?.room_slug || room?.name || room?.broadcaster_username || '';
 }
-function openDiscoverExternal(){
- const tag=tagInput.value.trim().replace(/^#+/,'');
- const url='https://chaturbate.com/tags/'+(tag?('?tag='+encodeURIComponent(tag)):'');
- window.open(url,'_blank','noopener');
+function roomTags(room){
+ const values=[];
+ ['tags','hashtags','room_tags','subject'].forEach(k=>{
+  const v=room?.[k];
+  if(Array.isArray(v)) values.push(...v.map(x=>typeof x==='string'?x:(x?.tag||x?.name||'')));
+  else if(typeof v==='string') values.push(v);
+ });
+ return values.join(' ').toLowerCase();
 }
-document.getElementById('searchTag').addEventListener('click',openDiscover);
-document.getElementById('openExternal').addEventListener('click',openDiscoverExternal);
-tagInput.addEventListener('keydown',e=>{if(e.key==='Enter')openDiscover();});
-document.getElementById('discoverFemale').addEventListener('click',()=>{discoverGender='female';const tag=tagInput.value.trim();discoverFrame.src='https://chaturbate.com/female-cams/'+(tag?'?keywords='+encodeURIComponent(tag)+'&ref=all':'');discoverStatus.textContent='Catégorie Femme ouverte dans le panneau.';});
-document.getElementById('discoverCouple').addEventListener('click',()=>{discoverGender='couple';const tag=tagInput.value.trim();discoverFrame.src='https://chaturbate.com/couple-cams/'+(tag?'?keywords='+encodeURIComponent(tag)+'&ref=all':'');discoverStatus.textContent='Catégorie Couple ouverte dans le panneau.';});
-document.getElementById('discoverTags').addEventListener('click',()=>{discoverFrame.src='https://chaturbate.com/tags/';discoverStatus.textContent='Page des tags Chaturbate ouverte.';});
+function roomGender(room){
+ return String(room?.gender||room?.broadcaster_gender||room?.category||'').toLowerCase();
+}
+function roomViewers(room){
+ return Number(room?.num_viewers ?? room?.viewers ?? room?.num_viewers_current ?? 0);
+}
+function roomPreview(name){
+ return 'https://jpeg.live.mmcdn.com/stream?room='+encodeURIComponent(name)+'&f='+Date.now();
+}
+function roomMatches(room,term){
+ if(!term)return true;
+ const hay=[roomUsername(room),roomTags(room),room?.display_name||'',room?.room_title||'',room?.subject||''].join(' ').toLowerCase();
+ return hay.includes(term.toLowerCase());
+}
+function renderDiscover(){
+ const term=tagInput.value.trim().replace(/^#+/,'').toLowerCase();
+ const filtered=discoverRooms.filter(r=>{
+  if(discoverGender){
+   const g=roomGender(r);
+   if(discoverGender==='female' && !['f','female','woman','women'].includes(g))return false;
+   if(discoverGender==='couple' && !['c','couple'].includes(g))return false;
+  }
+  return roomMatches(r,term);
+ });
+ discoverGrid.innerHTML='';
+ if(!filtered.length){
+  discoverGrid.innerHTML='<div class="discover-empty">Aucun résultat dans les salons déjà chargés. Essaie « Tous » ou « Plus de salons ».</div>';
+  return;
+ }
+ filtered.slice(0,60).forEach(room=>{
+  const name=roomUsername(room);
+  if(!name)return;
+  const card=document.createElement('button');
+  card.type='button';card.className='discover-card';
+  const img=document.createElement('img');img.loading='lazy';img.alt='Aperçu de '+name;img.src=roomPreview(name);
+  const meta=document.createElement('div');meta.className='discover-meta';
+  const title=document.createElement('div');title.className='discover-name';title.textContent=name;
+  const stats=document.createElement('div');stats.className='discover-stats';
+  stats.textContent=roomViewers(room)+' spectateurs'+(room?.is_new?' · NEW':'');
+  meta.append(title,stats);card.append(img,meta);
+  card.addEventListener('click',()=>addDiscoveredRoom(name));
+  discoverGrid.appendChild(card);
+ });
+}
+function addDiscoveredRoom(name){
+ const existing=ids.find(i=>(names[i]||'').toLowerCase()===name.toLowerCase());
+ if(existing!==undefined){
+  document.getElementById('tile'+existing)?.scrollIntoView({behavior:'smooth',block:'center'});
+  return;
+ }
+ const id=nextId++;ids.push(id);names[id]=name;save();makeTile(id);load(id);
+ document.getElementById('tile'+id)?.scrollIntoView({behavior:'smooth',block:'center'});
+}
+async function fetchDiscoverRooms(reset=true){
+ if(discoverBusy)return;
+ discoverBusy=true;
+ const button=document.getElementById('searchTag');
+ button.disabled=true;
+ if(reset){discoverOffset=0;discoverRooms=[];discoverGrid.innerHTML='';}
+ discoverStatus.textContent='Chargement des salons publics…';
+ try{
+  const params=new URLSearchParams({limit:'90',offset:String(discoverOffset),require_fingerprint:'true'});
+  if(discoverGender)params.set('genders',discoverGender);
+  const response=await fetch(ROOM_API+'?'+params.toString(),{method:'GET',mode:'cors',credentials:'omit',headers:{'Accept':'application/json'}});
+  if(!response.ok)throw new Error('Réponse HTTP '+response.status);
+  const data=await response.json();
+  if(!Array.isArray(data.rooms))throw new Error('Format de réponse inattendu');
+  const seen=new Set(discoverRooms.map(r=>roomUsername(r).toLowerCase()));
+  data.rooms.forEach(r=>{const n=roomUsername(r);if(n&&!seen.has(n.toLowerCase())){discoverRooms.push(r);seen.add(n.toLowerCase());}});
+  discoverOffset+=data.rooms.length;
+  renderDiscover();
+  discoverStatus.textContent=discoverRooms.length+' salons chargés. Les mots-clés filtrent les informations disponibles dans cette liste.';
+  if(!data.rooms.length)discoverStatus.textContent='Aucun salon supplémentaire reçu.';
+ }catch(error){
+  discoverStatus.textContent='Impossible de récupérer la liste directement depuis Chaturbate ('+error.message+'). Leur serveur peut bloquer les requêtes externes (CORS ou protection). Aucun lecteur existant n’a été modifié.';
+  discoverGrid.innerHTML='<div class="discover-empty">Accès direct refusé ou indisponible. Cette version teste la méthode sans service intermédiaire.</div>';
+ }finally{
+  discoverBusy=false;button.disabled=false;
+ }
+}
+document.getElementById('searchTag').addEventListener('click',()=>{discoverGender='';fetchDiscoverRooms(true);});
+tagInput.addEventListener('keydown',e=>{if(e.key==='Enter'){discoverGender='';fetchDiscoverRooms(true);}});
+document.getElementById('discoverAll').addEventListener('click',()=>{discoverGender='';fetchDiscoverRooms(true);});
+document.getElementById('discoverFemale').addEventListener('click',()=>{discoverGender='f';fetchDiscoverRooms(true);});
+document.getElementById('discoverCouple').addEventListener('click',()=>{discoverGender='c';fetchDiscoverRooms(true);});
+document.getElementById('loadMoreRooms').addEventListener('click',()=>fetchDiscoverRooms(false));
 </script></body></html>
