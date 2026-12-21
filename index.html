@@ -23,13 +23,13 @@ header{max-width:900px;margin:0 auto;padding:18px 2px 12px}.version{font-size:11
 @media(max-width:600px){.discover iframe{height:560px}}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 2.2 · Découverte intégrée</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 2.3 · Recherche par mots-clés</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger tous les salons</button><button class="btn" id="addReader">+ Ajouter un lecteur</button><button class="btn" id="clearAll">Effacer les lecteurs</button><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
 <main class="grid" id="grid"></main>
 <section class="discover" id="discover">
  <h2>Découvrir des salons</h2>
- <p>Cette zone ouvre la recherche officielle Chaturbate, sans modifier tes lecteurs. Choisis Femme ou Couple, puis recherche un tag dans Chaturbate.</p>
+ <p>Recherche les salons Chaturbate avec le mot-clé saisi. La recherche générale est mélangée ; tu peux aussi isoler Femme ou Couple.</p>
  <div class="discover-search">
   <input id="tagSearch" type="search" placeholder="Tag à rechercher : latina, dance…" autocomplete="off">
   <button class="btn primary" id="searchTag">Rechercher</button><button class="btn" id="openExternal">Nouvel onglet ↗</button>
@@ -151,8 +151,7 @@ const tagInput=document.getElementById('tagSearch');
 let discoverGender='female';
 function openDiscover(){
  const tag=tagInput.value.trim().replace(/^#+/,'');
- let url='https://chaturbate.com/tags/';
- if(tag)url+='?tag='+encodeURIComponent(tag);
+ let url='https://chaturbate.com/?keywords='+encodeURIComponent(tag)+'&ref=all';
  discoverFrame.src=url;
  discoverStatus.textContent='Recherche ouverte dans le panneau. Si Chaturbate bloque l’intégration, utilise le bouton ci-dessous pour l’ouvrir dans un onglet.';
 }
@@ -164,7 +163,7 @@ function openDiscoverExternal(){
 document.getElementById('searchTag').addEventListener('click',openDiscover);
 document.getElementById('openExternal').addEventListener('click',openDiscoverExternal);
 tagInput.addEventListener('keydown',e=>{if(e.key==='Enter')openDiscover();});
-document.getElementById('discoverFemale').addEventListener('click',()=>{discoverGender='female';discoverFrame.src='https://chaturbate.com/female/';discoverStatus.textContent='Catégorie Femme ouverte dans le panneau.';});
-document.getElementById('discoverCouple').addEventListener('click',()=>{discoverGender='couple';discoverFrame.src='https://chaturbate.com/couple/';discoverStatus.textContent='Catégorie Couple ouverte dans le panneau.';});
+document.getElementById('discoverFemale').addEventListener('click',()=>{discoverGender='female';const tag=tagInput.value.trim();discoverFrame.src='https://chaturbate.com/female-cams/'+(tag?'?keywords='+encodeURIComponent(tag)+'&ref=all':'');discoverStatus.textContent='Catégorie Femme ouverte dans le panneau.';});
+document.getElementById('discoverCouple').addEventListener('click',()=>{discoverGender='couple';const tag=tagInput.value.trim();discoverFrame.src='https://chaturbate.com/couple-cams/'+(tag?'?keywords='+encodeURIComponent(tag)+'&ref=all':'');discoverStatus.textContent='Catégorie Couple ouverte dans le panneau.';});
 document.getElementById('discoverTags').addEventListener('click',()=>{discoverFrame.src='https://chaturbate.com/tags/';discoverStatus.textContent='Page des tags Chaturbate ouverte.';});
 </script></body></html>
