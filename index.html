@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v3.1</title>
+<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v3.3</title>
 <style>
 :root{color-scheme:dark;--bg:#101116;--panel:#1b1d25;--line:#303340;--muted:#a7a9b5;--accent:#d9a7ff;--text:#f6f3fa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 12px calc(18px + env(safe-area-inset-bottom))}
@@ -12,7 +12,7 @@ header{max-width:900px;margin:0 auto;padding:18px 2px 12px}.version{font-size:11
 
 .discover{max-width:900px;margin:22px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
 .discover h2{font-size:18px;margin:0 0 5px}.discover p{font-size:13px}
-.discover-search{display:flex;gap:7px;margin:12px 0}.discover-search input{flex:1;min-width:0;background:#101116;border:1px solid var(--line);border-radius:9px;color:white;padding:11px;font-size:14px}
+.discover-search{display:flex;gap:7px;margin:12px 0}.discover-search input,.discover-search textarea{flex:1;min-width:0;width:100%;background:#101116;border:1px solid var(--line);border-radius:9px;color:white;padding:11px;font-size:14px}.discover-search textarea{resize:vertical;min-height:90px;font-family:inherit}
 .discover-status{font-size:12px;color:var(--muted);min-height:18px;margin:8px 0}
 .discover iframe{width:100%;height:650px;border:1px solid var(--line);border-radius:10px;background:#08090d}
 
@@ -36,9 +36,9 @@ header{max-width:900px;margin:0 auto;padding:18px 2px 12px}.version{font-size:11
 @media(max-width:520px){.period-row{grid-template-columns:minmax(0,1fr) 78px 78px auto}.period-row input{padding:8px 5px;font-size:12px}}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 3.1 · Masquage corrigé</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 3.3 · Sauvegarde et restauration</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
-<div class="toolbar"><button class="btn primary" id="loadAll">Charger tous les salons</button><button class="btn" id="addReader">+ Ajouter un lecteur</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
+<div class="toolbar"><button class="btn primary" id="loadAll">Charger tous les salons</button><button class="btn" id="addReader">+ Ajouter un lecteur</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="backupData">Sauvegarder</button><button class="btn" id="restoreData">Restaurer</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
 <section class="period-panel">
  <div class="period-current" id="periodCurrent">Période active selon l'heure locale</div>
  <div class="period-tabs" id="periodTabs"></div>
@@ -48,20 +48,19 @@ header{max-width:900px;margin:0 auto;padding:18px 2px 12px}.version{font-size:11
 <main class="grid" id="grid"></main>
 <section class="discover" id="discover">
  <h2>Découvrir des salons</h2>
- <p>Récupération des salons publics, puis filtrage des pseudos et tags dans cette page. La disponibilité dépend de l'accès autorisé par Chaturbate.</p>
+ <p>Ouvre les résultats Chaturbate dans un autre onglet, puis colle ici les liens des salons qui t'intéressent. Tu peux en coller plusieurs à la fois.</p>
  <div class="discover-search">
   <input id="tagSearch" type="search" value="new" placeholder="Mot-clé : new, latina, dance…" autocomplete="off">
-  <button class="btn primary" id="searchTag">Rechercher</button>
+  <button class="btn primary" id="openSearch">Ouvrir Chaturbate</button>
  </div>
  <div class="discover-search">
-  <button class="btn" id="discoverAll">Tous</button>
-  <button class="btn" id="discoverFemale">Femme</button>
-  <button class="btn" id="discoverCouple">Couple</button>
-  <button class="btn" id="loadMoreRooms">Plus de salons</button>
+  <textarea id="roomLinks" rows="4" placeholder="Colle ici les liens Chaturbate, un par ligne…"></textarea>
  </div>
- <div class="discover-status" id="discoverStatus">Appuie sur Rechercher pour charger les salons publics.</div>
- <div class="discover-grid" id="discoverGrid"></div>
- <p class="discover-note">Touche une vignette pour ajouter automatiquement ce pseudo à un nouveau lecteur de la grille principale. Si l'accès direct à l'API est refusé par Chaturbate, un message l'indiquera.</p>
+ <div class="discover-search">
+  <button class="btn primary" id="addPastedRooms">Ajouter les salons</button>
+  <button class="btn" id="clearPastedRooms">Effacer</button>
+ </div>
+ <div class="discover-status" id="discoverStatus">Les salons ajoutés seront placés dans la période actuellement sélectionnée.</div>
 </section>
 <div class="foot">Chaque période conserve ses propres pseudonymes dans le navigateur de cet appareil. La période affichée suit automatiquement l'heure locale et les horaires que tu as définis. Cette page ne collecte ni ne transmet tes saisies à un service tiers ; les lecteurs se connectent directement à Chaturbate. Réservé aux adultes (18+).</div>
 <script>
@@ -109,6 +108,48 @@ function save(){
  const period=periods.find(p=>p.id===activePeriodId);
  if(period)period.rooms=ids.map(i=>names[i]||'');
  localStorage.setItem(PERIOD_KEY,JSON.stringify(periods));
+}
+
+// Sauvegarde portable pour les sessions de navigation privée.
+function exportBackup(){
+ save();
+ const payload={format:'multistream-backup',version:1,createdAt:new Date().toISOString(),periods};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+ const stamp=new Date().toISOString().slice(0,10);
+ a.href=url;a.download='multistream-sauvegarde-'+stamp+'.json';
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function importBackup(file){
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const data=JSON.parse(String(reader.result||''));
+   const source=Array.isArray(data)?data:data.periods;
+   if((!Array.isArray(data)&&data.format!=='multistream-backup')||!Array.isArray(source)||!source.length)throw new Error('format');
+   const seen=new Set();
+   const imported=source.map((p,index)=>{
+    if(!p||typeof p!=='object')throw new Error('period');
+    let id=String(p.id||('restored-'+index)).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80)||('restored-'+index);
+    if(seen.has(id))id+='-'+index;seen.add(id);
+    const start=/^([01]\d|2[0-3]):[0-5]\d$/.test(String(p.start))?String(p.start):'00:00';
+    const end=/^([01]\d|2[0-3]):[0-5]\d$/.test(String(p.end))?String(p.end):'00:00';
+    const rooms=Array.isArray(p.rooms)?p.rooms.map(x=>clean(x)).filter(Boolean):[];
+    return {id,name:String(p.name||('Période '+(index+1))).slice(0,60),start,end,rooms};
+   });
+   if(!confirm('Restaurer cette sauvegarde ? Les périodes et pseudos actuellement enregistrés seront remplacés.'))return;
+   if(activeLive>=0)stopLive();
+   periods=imported;localStorage.setItem(PERIOD_KEY,JSON.stringify(periods));
+   activePeriodId=currentPeriod().id;
+   switchPeriod(activePeriodId,true);
+   if(periodEditor.classList.contains('open'))renderPeriodEditor();
+   alert('Sauvegarde restaurée. '+periods.length+' période(s) récupérée(s).');
+  }catch(e){alert('Ce fichier ne semble pas être une sauvegarde MultiStream valide.');}
+ };
+ reader.onerror=()=>alert('Impossible de lire ce fichier.');
+ reader.readAsText(file);
 }
 function roomUrl(name){return 'https://chaturbate.com/'+encodeURIComponent(name)+'/'}
 function embedUrl(name){return 'https://chaturbate.com/embed/'+encodeURIComponent(name)+'/?join_overlay=1&disable_sound=1&mobileRedirect=never'}
@@ -215,6 +256,15 @@ document.getElementById('clearAll').addEventListener('click',()=>{
  ids.forEach(i=>{names[i]='';const input=document.getElementById('name'+i);if(input)input.value='';showEmpty(i);});
  save();
 });
+
+document.getElementById('backupData').addEventListener('click',exportBackup);
+const restoreFile=document.getElementById('restoreFile');
+document.getElementById('restoreData').addEventListener('click',()=>restoreFile.click());
+restoreFile.addEventListener('change',()=>{
+ const file=restoreFile.files&&restoreFile.files[0];
+ if(file)importBackup(file);
+ restoreFile.value='';
+});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)ids.forEach(i=>{if(previewNames[i]&&activeLive!==i)refreshPreview(i);});});
 
 // Gestion des périodes horaires personnalisables.
@@ -244,111 +294,37 @@ document.getElementById('addPeriod').addEventListener('click',()=>{
 // Au chargement, la période correspondant à l'heure locale est sélectionnée.
 // Les changements manuels restent actifs jusqu'au prochain rechargement.
 
-// Découverte native via la liste publique Chaturbate.
+// Découverte par copier-coller : aucun accès API externe n'est nécessaire.
 const discoverStatus=document.getElementById('discoverStatus');
 const tagInput=document.getElementById('tagSearch');
-const discoverGrid=document.getElementById('discoverGrid');
-let discoverGender='';
-let discoverOffset=0;
-let discoverRooms=[];
-let discoverBusy=false;
-const ROOM_API='https://chaturbate.com/api/ts/roomlist/room-list/';
-function roomUsername(room){
- return room?.username || room?.room_slug || room?.name || room?.broadcaster_username || '';
-}
-function roomTags(room){
- const values=[];
- ['tags','hashtags','room_tags','subject'].forEach(k=>{
-  const v=room?.[k];
-  if(Array.isArray(v)) values.push(...v.map(x=>typeof x==='string'?x:(x?.tag||x?.name||'')));
-  else if(typeof v==='string') values.push(v);
- });
- return values.join(' ').toLowerCase();
-}
-function roomGender(room){
- return String(room?.gender||room?.broadcaster_gender||room?.category||'').toLowerCase();
-}
-function roomViewers(room){
- return Number(room?.num_viewers ?? room?.viewers ?? room?.num_viewers_current ?? 0);
-}
-function roomPreview(name){
- return 'https://jpeg.live.mmcdn.com/stream?room='+encodeURIComponent(name)+'&f='+Date.now();
-}
-function roomMatches(room,term){
- if(!term)return true;
- const hay=[roomUsername(room),roomTags(room),room?.display_name||'',room?.room_title||'',room?.subject||''].join(' ').toLowerCase();
- return hay.includes(term.toLowerCase());
-}
-function renderDiscover(){
- const term=tagInput.value.trim().replace(/^#+/,'').toLowerCase();
- const filtered=discoverRooms.filter(r=>{
-  if(discoverGender){
-   const g=roomGender(r);
-   if(discoverGender==='female' && !['f','female','woman','women'].includes(g))return false;
-   if(discoverGender==='couple' && !['c','couple'].includes(g))return false;
-  }
-  return roomMatches(r,term);
- });
- discoverGrid.innerHTML='';
- if(!filtered.length){
-  discoverGrid.innerHTML='<div class="discover-empty">Aucun résultat dans les salons déjà chargés. Essaie « Tous » ou « Plus de salons ».</div>';
-  return;
+const roomLinks=document.getElementById('roomLinks');
+document.getElementById('openSearch').addEventListener('click',()=>{
+ const term=tagInput.value.trim();
+ const url='https://chaturbate.com/?keywords='+encodeURIComponent(term)+'&ref=all';
+ window.open(url,'_blank','noopener');
+});
+function pastedRoomNames(text){
+ const found=[];
+ const urlPattern=/https?:\/\/(?:www\.)?chaturbate\.com\/[^\s<>1"']+/gi;
+ const urls=text.match(urlPattern)||[];
+ urls.forEach(url=>{const name=clean(url.replace(/[),.;]+$/,''));if(name)found.push(name);});
+ if(!urls.length){
+  text.split(/[\n\r,;\t ]+/).forEach(part=>{const name=clean(part);if(name)found.push(name);});
  }
- filtered.slice(0,60).forEach(room=>{
-  const name=roomUsername(room);
-  if(!name)return;
-  const card=document.createElement('button');
-  card.type='button';card.className='discover-card';
-  const img=document.createElement('img');img.loading='lazy';img.alt='Aperçu de '+name;img.src=roomPreview(name);
-  const meta=document.createElement('div');meta.className='discover-meta';
-  const title=document.createElement('div');title.className='discover-name';title.textContent=name;
-  const stats=document.createElement('div');stats.className='discover-stats';
-  stats.textContent=roomViewers(room)+' spectateurs'+(room?.is_new?' · NEW':'');
-  meta.append(title,stats);card.append(img,meta);
-  card.addEventListener('click',()=>addDiscoveredRoom(name));
-  discoverGrid.appendChild(card);
- });
+ return [...new Map(found.map(n=>[n.toLowerCase(),n])).values()];
 }
-function addDiscoveredRoom(name){
+function addPastedRoom(name){
  const existing=ids.find(i=>(names[i]||'').toLowerCase()===name.toLowerCase());
- if(existing!==undefined){
-  document.getElementById('tile'+existing)?.scrollIntoView({behavior:'smooth',block:'center'});
-  return;
- }
- const id=nextId++;ids.push(id);names[id]=name;save();makeTile(id);load(id);
- document.getElementById('tile'+id)?.scrollIntoView({behavior:'smooth',block:'center'});
+ if(existing!==undefined)return false;
+ const id=nextId++;ids.push(id);names[id]=name;save();makeTile(id);load(id);return true;
 }
-async function fetchDiscoverRooms(reset=true){
- if(discoverBusy)return;
- discoverBusy=true;
- const button=document.getElementById('searchTag');
- button.disabled=true;
- if(reset){discoverOffset=0;discoverRooms=[];discoverGrid.innerHTML='';}
- discoverStatus.textContent='Chargement des salons publics…';
- try{
-  const params=new URLSearchParams({limit:'90',offset:String(discoverOffset),require_fingerprint:'true'});
-  if(discoverGender)params.set('genders',discoverGender);
-  const response=await fetch(ROOM_API+'?'+params.toString(),{method:'GET',mode:'cors',credentials:'omit',headers:{'Accept':'application/json'}});
-  if(!response.ok)throw new Error('Réponse HTTP '+response.status);
-  const data=await response.json();
-  if(!Array.isArray(data.rooms))throw new Error('Format de réponse inattendu');
-  const seen=new Set(discoverRooms.map(r=>roomUsername(r).toLowerCase()));
-  data.rooms.forEach(r=>{const n=roomUsername(r);if(n&&!seen.has(n.toLowerCase())){discoverRooms.push(r);seen.add(n.toLowerCase());}});
-  discoverOffset+=data.rooms.length;
-  renderDiscover();
-  discoverStatus.textContent=discoverRooms.length+' salons chargés. Les mots-clés filtrent les informations disponibles dans cette liste.';
-  if(!data.rooms.length)discoverStatus.textContent='Aucun salon supplémentaire reçu.';
- }catch(error){
-  discoverStatus.textContent='Impossible de récupérer la liste directement depuis Chaturbate ('+error.message+'). Leur serveur peut bloquer les requêtes externes (CORS ou protection). Aucun lecteur existant n’a été modifié.';
-  discoverGrid.innerHTML='<div class="discover-empty">Accès direct refusé ou indisponible. Cette version teste la méthode sans service intermédiaire.</div>';
- }finally{
-  discoverBusy=false;button.disabled=false;
- }
-}
-document.getElementById('searchTag').addEventListener('click',()=>{discoverGender='';fetchDiscoverRooms(true);});
-tagInput.addEventListener('keydown',e=>{if(e.key==='Enter'){discoverGender='';fetchDiscoverRooms(true);}});
-document.getElementById('discoverAll').addEventListener('click',()=>{discoverGender='';fetchDiscoverRooms(true);});
-document.getElementById('discoverFemale').addEventListener('click',()=>{discoverGender='f';fetchDiscoverRooms(true);});
-document.getElementById('discoverCouple').addEventListener('click',()=>{discoverGender='c';fetchDiscoverRooms(true);});
-document.getElementById('loadMoreRooms').addEventListener('click',()=>fetchDiscoverRooms(false));
+document.getElementById('addPastedRooms').addEventListener('click',()=>{
+ const namesToAdd=pastedRoomNames(roomLinks.value);
+ if(!namesToAdd.length){discoverStatus.textContent='Aucun pseudo ou lien Chaturbate reconnu. Colle un ou plusieurs liens, un par ligne.';return;}
+ let added=0,duplicates=0;
+ namesToAdd.forEach(name=>{if(addPastedRoom(name))added++;else duplicates++;});
+ discoverStatus.textContent=added+' salon(s) ajouté(s) à la période actuelle.'+(duplicates?' '+duplicates+' doublon(s) ignoré(s).':'');
+ roomLinks.value='';
+});
+document.getElementById('clearPastedRooms').addEventListener('click',()=>{roomLinks.value='';});
 </script></body></html>
