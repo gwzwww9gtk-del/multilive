@@ -14,25 +14,34 @@ header{max-width:900px;margin:0 auto;padding:18px 2px 12px}.version{font-size:11
 .discover h2{font-size:18px;margin:0 0 5px}.discover p{font-size:13px}
 .discover-search{display:flex;gap:7px;margin:12px 0}.discover-search input{flex:1;min-width:0;background:#101116;border:1px solid var(--line);border-radius:9px;color:white;padding:11px;font-size:14px}
 .discover-status{font-size:12px;color:var(--muted);min-height:18px;margin:8px 0}
-.discover-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.discover-card{min-width:0;background:#12141b;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.discover-card img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#08090d}
-.discover-card .info{padding:8px}.discover-card strong{font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.discover-card small{display:block;color:var(--muted);font-size:11px;margin:3px 0 7px}
-.discover-card button{width:100%;padding:8px 6px;font-size:12px}
-@media(min-width:650px){.discover-results{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.discover iframe{width:100%;height:650px;border:1px solid var(--line);border-radius:10px;background:#08090d}
+
+
+
+
+
+@media(max-width:600px){.discover iframe{height:560px}}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 2.0 · Lecteurs extensibles</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 2.2 · Découverte intégrée</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger tous les salons</button><button class="btn" id="addReader">+ Ajouter un lecteur</button><button class="btn" id="clearAll">Effacer les lecteurs</button><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
 <main class="grid" id="grid"></main>
 <section class="discover" id="discover">
  <h2>Découvrir des salons</h2>
- <p>Recherche les salons publics en direct des catégories Femme et Couple à partir d’un tag Chaturbate (sans le # si tu préfères).</p>
- <div class="discover-search"><input id="tagSearch" type="search" placeholder="Ex. latina, dance, feet…" autocomplete="off"><button class="btn primary" id="searchTag">Rechercher</button></div>
- <div class="discover-status" id="discoverStatus">Entre un tag pour rechercher des salons.</div>
- <div class="discover-results" id="discoverResults"></div>
+ <p>Cette zone ouvre la recherche officielle Chaturbate, sans modifier tes lecteurs. Choisis Femme ou Couple, puis recherche un tag dans Chaturbate.</p>
+ <div class="discover-search">
+  <input id="tagSearch" type="search" placeholder="Tag à rechercher : latina, dance…" autocomplete="off">
+  <button class="btn primary" id="searchTag">Rechercher</button><button class="btn" id="openExternal">Nouvel onglet ↗</button>
+ </div>
+ <div class="discover-search">
+  <button class="btn" id="discoverFemale">Femme</button>
+  <button class="btn" id="discoverCouple">Couple</button>
+  <button class="btn" id="discoverTags">Tags Chaturbate</button>
+ </div>
+ <div class="discover-status" id="discoverStatus">Si Chaturbate autorise l’affichage intégré, les résultats apparaîtront ci-dessous. Sinon, le bouton ouvrira la page dans un nouvel onglet.</div>
+ <iframe id="discoverFrame" title="Découverte Chaturbate" src="https://chaturbate.com/tags/" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; fullscreen"></iframe>
+ <p class="discover-note">Pour ajouter un salon, colle son URL complète ou son pseudo dans le champ d’un nouveau lecteur. Le navigateur ne permet pas à cette page de lire automatiquement les liens cliqués dans le site Chaturbate intégré.</p>
 </section>
 <div class="foot">Les pseudonymes sont mémorisés dans le navigateur de cet appareil. Cette page ne collecte ni ne transmet tes saisies à un service tiers ; les lecteurs se connectent directement à Chaturbate. Réservé aux adultes (18+).</div>
 <script>
@@ -45,7 +54,13 @@ const grid=document.getElementById('grid');
 document.body.classList.add('video-only');
 const videoToggle=document.getElementById('videoToggle');
 videoToggle.addEventListener('click',()=>{const full=document.body.classList.toggle('video-only');videoToggle.textContent=full?'Vue complète':'Vidéo seule';videoToggle.setAttribute('aria-pressed',String(full));});
-function clean(v){return v.trim().replace(/^@/,'').replace(/[^a-zA-Z0-9_-]/g,'')}
+function clean(v){
+ let s=String(v||'').trim();
+ if(/^https?:\/\//i.test(s)){
+  try{const u=new URL(s);if(/(^|\.)chaturbate\.com$/i.test(u.hostname)){const part=u.pathname.split('/').filter(Boolean).filter(x=>!['embed','tags','female','couple'].includes(x))[0];if(part)s=decodeURIComponent(part);}}catch(e){}
+ }
+ return s.replace(/^@/,'').replace(/[^a-zA-Z0-9_-]/g,'');
+}
 function save(){localStorage.setItem(KEY,JSON.stringify(ids.map(i=>names[i]||'')))}
 function roomUrl(name){return 'https://chaturbate.com/'+encodeURIComponent(name)+'/'}
 function embedUrl(name){return 'https://chaturbate.com/embed/'+encodeURIComponent(name)+'/?join_overlay=1&disable_sound=1&mobileRedirect=never'}
@@ -129,66 +144,27 @@ document.getElementById('clearAll').addEventListener('click',()=>{
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)ids.forEach(i=>{if(previewNames[i]&&activeLive!==i)refreshPreview(i);});});
 
-// Découverte : utilise la liste publique des salons Chaturbate, puis filtre les sujets par hashtag.
+// Découverte intégrée : seul ce panneau navigue sur Chaturbate.
+const discoverFrame=document.getElementById('discoverFrame');
 const discoverStatus=document.getElementById('discoverStatus');
-const discoverResults=document.getElementById('discoverResults');
 const tagInput=document.getElementById('tagSearch');
-let discoverBusy=false;
-function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function roomTagsText(room){return [room.room_subject,room.subject,room.tags,room.room_tags].flat().filter(Boolean).join(' ').toLowerCase();}
-function matchesTag(room,tag){
- const txt=roomTagsText(room), escaped=tag.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
- return new RegExp('(^|[^a-z0-9_])#?'+escaped+'([^a-z0-9_]|$)','i').test(txt);
+let discoverGender='female';
+function openDiscover(){
+ const tag=tagInput.value.trim().replace(/^#+/,'');
+ let url='https://chaturbate.com/tags/';
+ if(tag)url+='?tag='+encodeURIComponent(tag);
+ discoverFrame.src=url;
+ discoverStatus.textContent='Recherche ouverte dans le panneau. Si Chaturbate bloque l’intégration, utilise le bouton ci-dessous pour l’ouvrir dans un onglet.';
 }
-async function fetchGenderRooms(gender,tag){
- const found=[];
- for(let offset=0;offset<270;offset+=90){
-  const url='https://chaturbate.com/api/ts/roomlist/room-list/?genders='+gender+'&limit=90&offset='+offset;
-  const response=await fetch(url,{mode:'cors',credentials:'omit',headers:{'Accept':'application/json'}});
-  if(!response.ok)throw new Error('Réponse Chaturbate : '+response.status);
-  const data=await response.json(),rooms=Array.isArray(data.rooms)?data.rooms:[];
-  found.push(...rooms.filter(r=>r&&r.username&&matchesTag(r,tag)));
-  if(rooms.length<90||found.length>=24)break;
- }
- return found;
+function openDiscoverExternal(){
+ const tag=tagInput.value.trim().replace(/^#+/,'');
+ const url='https://chaturbate.com/tags/'+(tag?('?tag='+encodeURIComponent(tag)):'');
+ window.open(url,'_blank','noopener');
 }
-function addDiscoveredRoom(username){
- const id=nextId++;ids.push(id);names[id]=clean(username);save();makeTile(id);
- const input=document.getElementById('name'+id);if(input){input.value=names[id];load(id);}
- document.getElementById('tile'+id)?.scrollIntoView({behavior:'smooth',block:'center'});
-}
-function renderDiscoverRooms(rooms){
- discoverResults.innerHTML='';
- const unique=[...new Map(rooms.map(r=>[String(r.username).toLowerCase(),r])).values()].slice(0,24);
- if(!unique.length){discoverStatus.textContent='Aucun salon trouvé pour ce tag dans les résultats consultés.';return;}
- discoverStatus.textContent=unique.length+' salon(s) trouvé(s) · Femme et Couple mélangés.';
- unique.forEach(room=>{
-  const username=String(room.username),subject=String(room.room_subject||room.subject||'');
-  const viewers=room.num_viewers??room.viewers??null;
-  const card=document.createElement('article');card.className='discover-card';
-  const img=document.createElement('img');img.alt='Aperçu de '+username;img.loading='lazy';img.src=previewUrl(username);img.onerror=()=>{img.style.display='none';};
-  const info=document.createElement('div');info.className='info';
-  const title=document.createElement('strong');title.textContent=username;
-  const detail=document.createElement('small');detail.textContent=(viewers!==null?viewers+' spectateurs · ':'')+subject;
-  const add=document.createElement('button');add.className='btn primary';add.textContent='+ Ajouter un lecteur';add.addEventListener('click',()=>addDiscoveredRoom(username));
-  info.append(title,detail,add);card.append(img,info);discoverResults.append(card);
- });
-}
-async function searchDiscover(){
- const tag=tagInput.value.trim().replace(/^#+/,'').toLowerCase();
- if(!tag){discoverStatus.textContent='Indique un tag à rechercher.';tagInput.focus();return;}
- if(!/^[a-z0-9_]{1,40}$/.test(tag)){discoverStatus.textContent='Utilise un tag simple, sans espace ni ponctuation.';return;}
- if(discoverBusy)return;
- discoverBusy=true;discoverResults.innerHTML='';discoverStatus.textContent='Recherche des salons Femme et Couple…';
- try{
-  const [female,couples]=await Promise.all([fetchGenderRooms('f',tag),fetchGenderRooms('c',tag)]);
-  renderDiscoverRooms([...female,...couples]);
- }catch(error){
-  discoverStatus.textContent='La recherche intégrée est bloquée ou indisponible depuis GitHub Pages. Tu peux ouvrir la recherche officielle Chaturbate pour ce tag.';
-  const link=document.createElement('a');link.href='https://chaturbate.com/tags/'+encodeURIComponent(tag)+'/';link.target='_blank';link.rel='noopener';link.textContent='Ouvrir #'+tag+' sur Chaturbate ↗';link.style.color='var(--accent)';discoverResults.append(link);
- }finally{discoverBusy=false;}
-}
-document.getElementById('searchTag').addEventListener('click',searchDiscover);
-tagInput.addEventListener('keydown',e=>{if(e.key==='Enter')searchDiscover();});
-
+document.getElementById('searchTag').addEventListener('click',openDiscover);
+document.getElementById('openExternal').addEventListener('click',openDiscoverExternal);
+tagInput.addEventListener('keydown',e=>{if(e.key==='Enter')openDiscover();});
+document.getElementById('discoverFemale').addEventListener('click',()=>{discoverGender='female';discoverFrame.src='https://chaturbate.com/female/';discoverStatus.textContent='Catégorie Femme ouverte dans le panneau.';});
+document.getElementById('discoverCouple').addEventListener('click',()=>{discoverGender='couple';discoverFrame.src='https://chaturbate.com/couple/';discoverStatus.textContent='Catégorie Couple ouverte dans le panneau.';});
+document.getElementById('discoverTags').addEventListener('click',()=>{discoverFrame.src='https://chaturbate.com/tags/';discoverStatus.textContent='Page des tags Chaturbate ouverte.';});
 </script></body></html>
