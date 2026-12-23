@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v3.3</title>
+<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v3.4</title>
 <style>
 :root{color-scheme:dark;--bg:#101116;--panel:#1b1d25;--line:#303340;--muted:#a7a9b5;--accent:#d9a7ff;--text:#f6f3fa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 12px calc(18px + env(safe-area-inset-bottom))}
@@ -36,9 +36,9 @@ header{max-width:900px;margin:0 auto;padding:18px 2px 12px}.version{font-size:11
 @media(max-width:520px){.period-row{grid-template-columns:minmax(0,1fr) 78px 78px auto}.period-row input{padding:8px 5px;font-size:12px}}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 3.3 · Sauvegarde et restauration</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 3.4 · Sauvegarde et restauration</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
-<div class="toolbar"><button class="btn primary" id="loadAll">Charger tous les salons</button><button class="btn" id="addReader">+ Ajouter un lecteur</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="backupData">Sauvegarder</button><button class="btn" id="restoreData">Restaurer</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
+<div class="toolbar"><button class="btn primary" id="loadAll">Charger toutes les vignettes</button><button class="btn" id="addReader">+ Ajouter un lecteur</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="backupData">Sauvegarder</button><button class="btn" id="restoreData">Restaurer</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
 <section class="period-panel">
  <div class="period-current" id="periodCurrent">Période active selon l'heure locale</div>
  <div class="period-tabs" id="periodTabs"></div>
@@ -245,11 +245,13 @@ activePeriodId=currentPeriod().id;
 switchPeriod(activePeriodId,true);
 document.getElementById('addReader').addEventListener('click',()=>{const id=nextId++;ids.push(id);names[id]='';save();makeTile(id);document.getElementById('tile'+id).scrollIntoView({behavior:'smooth',block:'center'});});
 document.getElementById('borderToggle').addEventListener('click',()=>{const enabled=document.body.classList.toggle('no-frames'),button=document.getElementById('borderToggle');button.textContent=enabled?'Afficher les bordures':'Masquer les bordures';button.setAttribute('aria-pressed',String(enabled));});
-document.getElementById('loadAll').addEventListener('click',async()=>{
+document.getElementById('loadAll').addEventListener('click',()=>{
  const button=document.getElementById('loadAll'),targets=ids.filter(i=>clean(document.getElementById('name'+i)?.value||''));
- button.disabled=true;const original=button.textContent;
- for(let n=0;n<targets.length;n++){button.textContent=`Chargement ${n+1}/${targets.length}…`;load(targets[n]);if(n<targets.length-1)await new Promise(resolve=>setTimeout(resolve,1800));}
- button.textContent=original;button.disabled=false;
+ if(!targets.length){button.textContent='Aucun pseudo à charger';setTimeout(()=>button.textContent='Charger toutes les vignettes',1800);return;}
+ button.disabled=true;
+ targets.forEach(i=>load(i));
+ button.textContent=`${targets.length} vignette(s) lancée(s)`;
+ setTimeout(()=>{button.textContent='Charger toutes les vignettes';button.disabled=false;},1800);
 });
 document.getElementById('clearAll').addEventListener('click',()=>{
  if(!confirm('Effacer tous les pseudonymes et aperçus de cette période ?'))return;
