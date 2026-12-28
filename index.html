@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v3.7</title>
+<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v3.9</title>
 <style>
 :root{color-scheme:dark;--bg:#101116;--panel:#1b1d25;--line:#303340;--muted:#a7a9b5;--accent:#d9a7ff;--text:#f6f3fa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 12px calc(18px + env(safe-area-inset-bottom))}
@@ -43,7 +43,7 @@ body.no-frames .add-reader-row{margin:8px auto 12px;padding:0 8px}
 @media(max-width:520px){.period-row{grid-template-columns:minmax(0,1fr) 78px 78px auto}.period-row input{padding:8px 5px;font-size:12px}}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 3.7 · Salons similaires par tags</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 3.9 · Salons similaires automatiques via Statbate</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger toutes les vignettes</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="backupData">Sauvegarder</button><button class="btn" id="restoreData">Restaurer</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
 <section class="period-panel">
@@ -211,7 +211,7 @@ function load(i){
 }
 function makeTile(i){
  const tile=document.createElement('section');tile.className='tile';tile.id='tile'+i;
- tile.innerHTML=`<div class="tilehead"><span class="num">FLUX ${ids.indexOf(i)+1}</span><span class="room" id="label${i}">Aucun salon</span><span class="tile-actions"><button class="btn similar-btn" data-similar="${i}" type="button">+ Similaire</button></span></div><div class="similar-status" id="similarStatus${i}" aria-live="polite"></div><div class="screen preview-screen" id="screen${i}"><div class="empty">Entre un pseudonyme<br>pour afficher l’aperçu</div></div><div class="controls"><input id="name${i}" type="text" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Pseudonyme Chaturbate"><button class="btn primary" data-load="${i}">Aperçu</button><button class="btn" data-live="${i}">Direct</button></div><div class="links"><a id="open${i}" href="#" target="_blank" rel="noopener">Ouvrir le salon ↗</a><a href="#" data-remove="${i}">Supprimer le lecteur</a></div>`;
+ tile.innerHTML=`<div class="tilehead"><span class="num">FLUX ${ids.indexOf(i)+1}</span><span class="room" id="label${i}">Aucun salon</span></div><div class="similar-status" id="similarStatus${i}" aria-live="polite"></div><div class="screen preview-screen" id="screen${i}"><div class="empty">Entre un pseudonyme<br>pour afficher l’aperçu</div></div><div class="controls"><input id="name${i}" type="text" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Pseudonyme Chaturbate"><button class="btn primary" data-load="${i}">Aperçu</button><button class="btn" data-live="${i}">Direct</button><button class="btn similar-btn" data-similar="${i}" type="button">+ Similaire</button></div><div class="links"><a id="open${i}" href="#" target="_blank" rel="noopener">Ouvrir le salon ↗</a><a href="#" data-remove="${i}">Supprimer le lecteur</a></div>`;
  const input=tile.querySelector('input');input.value=names[i]||'';input.addEventListener('change',()=>{names[i]=clean(input.value);input.value=names[i];save();});
  tile.querySelector('[data-load]').addEventListener('click',()=>load(i));
  tile.querySelector('[data-similar]').addEventListener('click',()=>addSimilar(i));
@@ -231,64 +231,72 @@ function makeTile(i){
  if(insertAfter!==undefined&&document.getElementById('tile'+insertAfter))document.getElementById('tile'+insertAfter).after(tile);else grid.appendChild(tile);
  if(names[i]){input.value=names[i];document.getElementById('label'+i).textContent=names[i];document.getElementById('open'+i).href=roomUrl(names[i]);}
 }
-// Recherche de salons proches : appels directs à l'API Chaturbate (aucun serveur intermédiaire).
-// La disponibilité dépend des réponses CORS et des paramètres encore non documentés de Chaturbate.
-function setSimilarStatus(i,message){const el=document.getElementById('similarStatus'+i);if(el)el.textContent=message;}
-async function cbJson(path){
- const response=await fetch('https://chaturbate.com'+path,{method:'GET',mode:'cors',credentials:'omit',headers:{'Accept':'application/json'}});
- if(!response.ok)throw new Error('HTTP '+response.status);
- return response.json();
-}
-function extractTags(data){
- const values=[];
- const visit=(v)=>{if(!v||typeof v!=='object')return;if(Array.isArray(v)){v.forEach(visit);return;}for(const [k,val] of Object.entries(v)){if(k==='tags'&&Array.isArray(val))values.push(...val);else if(val&&typeof val==='object')visit(val);}};
- visit(data);return [...new Set(values.map(x=>String(x).toLowerCase().replace(/^#/,'').trim()).filter(x=>/^[a-z0-9_-]{2,40}$/.test(x)))];
-}
-async function getRoomTags(username){
- // biocontext est utilisé par le site pour les informations publiques d'un salon.
- const data=await cbJson('/api/biocontext/'+encodeURIComponent(username)+'/');
- const tags=extractTags(data);
- if(!tags.length)throw new Error('Aucun tag exploitable trouvé pour ce salon.');
- return tags;
-}
-async function getRoomsForTag(tag){
- const params=new URLSearchParams({tag,limit:'90',offset:'0'});
- const data=await cbJson('/api/ts/roomlist/room-list/?'+params.toString());
- return Array.isArray(data.rooms)?data.rooms:[];
+// Récupération automatique des profils « Similar Models » depuis la fiche publique Statbate.
+// Aucun raccourci ni collage : cette fonction dépend toutefois de l'autorisation CORS de Statbate.
+function extractStatbateSimilar(html, source){
+ const doc=new DOMParser().parseFromString(html,'text/html');
+ const heading=[...doc.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"]')]
+  .find(el=>/similar\s+models/i.test((el.textContent||'').replace(/\s+/g,' ').trim()));
+ let anchors=[];
+ if(heading){
+  let node=heading;
+  for(let depth=0;depth<5&&node;depth++,node=node.parentElement){
+   const found=[...node.querySelectorAll('a[href]')].filter(a=>/\/search\/cb\//i.test(a.getAttribute('href')||''));
+   if(found.length){anchors=found;break;}
+  }
+  if(!anchors.length){
+   let node=heading.parentElement;
+   for(let depth=0;depth<4&&node;depth++,node=node.nextElementSibling){
+    if(!node)break;
+    anchors.push(...[...node.querySelectorAll('a[href]')].filter(a=>/\/search\/cb\//i.test(a.getAttribute('href')||'')));
+   }
+  }
+ }
+ // Repli : certaines versions de la page peuvent ne pas exposer un titre sémantique.
+ if(!anchors.length) anchors=[...doc.querySelectorAll('a[href]')].filter(a=>/\/search\/cb\//i.test(a.getAttribute('href')||''));
+ const out=[];const seen=new Set([source.toLowerCase()]);
+ for(const a of anchors){
+  try{
+   const u=new URL(a.getAttribute('href'), 'https://statbate.com');
+   if(u.hostname!=='statbate.com'&&u.hostname!=='www.statbate.com')continue;
+   const m=u.pathname.match(/^\/search\/cb\/([^/]+)/i);if(!m)continue;
+   const pseudo=decodeURIComponent(m[1]).trim();const key=pseudo.toLowerCase();
+   if(!pseudo||seen.has(key))continue;
+   seen.add(key);out.push(pseudo);
+  }catch(e){}
+ }
+ return out;
 }
 async function addSimilar(sourceId){
  const source=clean(names[sourceId]||document.getElementById('name'+sourceId)?.value||'');
  if(!source){setSimilarStatus(sourceId,'Ajoute d’abord un pseudo à cette vignette.');return;}
  const button=document.querySelector('[data-similar="'+sourceId+'"]');
- if(button)button.disabled=true;
- setSimilarStatus(sourceId,'Recherche des tags de '+source+'…');
+ if(button){button.disabled=true;button.textContent='Recherche…';}
+ setSimilarStatus(sourceId,'Interrogation de Statbate pour « '+source+' »…');
  try{
-  const tags=await getRoomTags(source);
-  setSimilarStatus(sourceId,'Tags trouvés : '+tags.slice(0,5).map(t=>'#'+t).join(' ')+' · recherche…');
-  const current=new Set(ids.map(id=>(names[id]||'').toLowerCase()));
-  const resultsByName=new Map();
-  // On interroge plusieurs tags distinctifs et on classe par nombre de tags partagés.
-  for(const tag of tags.slice(0,5)){
-   const rooms=await getRoomsForTag(tag);
-   rooms.forEach(room=>{
-    const username=clean(room.username||room.room||'');
-    if(!username||username.toLowerCase()===source.toLowerCase()||current.has(username.toLowerCase()))return;
-    const entry=resultsByName.get(username.toLowerCase())||{username,tags:0,viewers:0};
-    entry.tags++;entry.viewers=Math.max(entry.viewers,Number(room.num_users)||0);resultsByName.set(username.toLowerCase(),entry);
-   });
-  }
-  const ranked=[...resultsByName.values()].sort((a,b)=>b.tags-a.tags||b.viewers-a.viewers);
-  if(!ranked.length){setSimilarStatus(sourceId,'Aucun salon correspondant trouvé.');return;}
-  const pick=ranked[0];
-  const newId=nextId++;const sourceIndex=ids.indexOf(sourceId);ids.splice(sourceIndex>=0?sourceIndex+1:ids.length,0,newId);names[newId]=pick.username;save();makeTile(newId);
-  const newTile=document.getElementById('tile'+newId),sourceTile=document.getElementById('tile'+sourceId);
-  if(sourceTile&&newTile)sourceTile.after(newTile);
-  load(newId);
-  setSimilarStatus(sourceId,'Ajouté : '+pick.username+' ('+pick.tags+' tag(s) en commun).');
+  const url='https://statbate.com/search/cb/'+encodeURIComponent(source);
+  const response=await fetch(url,{method:'GET',mode:'cors',credentials:'omit',headers:{'Accept':'text/html'}});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const html=await response.text();
+  const picks=extractStatbateSimilar(html,source);
+  if(!picks.length){setSimilarStatus(sourceId,'Statbate a répondu, mais aucun profil « Similar Models » exploitable n’a été trouvé.');return;}
+  const current=new Set(ids.map(id=>clean(names[id]||'').toLowerCase()).filter(Boolean));
+  const fresh=picks.filter(name=>!current.has(name.toLowerCase())).slice(0,3);
+  if(!fresh.length){setSimilarStatus(sourceId,'Les profils similaires trouvés sont déjà présents dans cette période.');return;}
+  if(activeLive>=0)stopLive();
+  const sourceIndex=ids.indexOf(sourceId);const insertAt=sourceIndex>=0?sourceIndex+1:ids.length;
+  const newIds=fresh.map(()=>nextId++);ids.splice(insertAt,0,...newIds);
+  newIds.forEach((id,index)=>{names[id]=fresh[index];save();makeTile(id);});
+  let anchor=document.getElementById('tile'+sourceId);
+  newIds.forEach(id=>{const tile=document.getElementById('tile'+id);if(anchor&&tile){anchor.after(tile);anchor=tile;}load(id);});
+  setSimilarStatus(sourceId,fresh.length+' salon(s) ajouté(s) automatiquement : '+fresh.join(', ')+(fresh.length<3?' · seulement '+fresh.length+' nouveau(x) disponible(s).':''));
  }catch(error){
   const msg=String(error&&error.message||error);
-  setSimilarStatus(sourceId,msg.includes('Failed to fetch')||msg.includes('NetworkError')?'Accès API bloqué par le navigateur (CORS). Aucun intermédiaire n’est utilisé.':'Recherche impossible : '+msg);
- }finally{if(button)button.disabled=false;}
+  if(/Failed to fetch|Load failed|NetworkError|CORS/i.test(msg))setSimilarStatus(sourceId,'Accès automatique bloqué par le navigateur (CORS). Statbate doit autoriser la lecture depuis GitHub Pages.');
+  else setSimilarStatus(sourceId,'Impossible de récupérer Statbate : '+msg+'.');
+ }finally{
+  if(button){button.disabled=false;button.textContent='+ Similaire';}
+ }
 }
 
 function currentPeriod(){
