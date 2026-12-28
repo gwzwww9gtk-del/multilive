@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v3.9.5</title>
+<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v3.9.8</title>
 <style>
 :root{color-scheme:dark;--bg:#101116;--panel:#1b1d25;--line:#303340;--muted:#a7a9b5;--accent:#d9a7ff;--text:#f6f3fa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 12px calc(18px + env(safe-area-inset-bottom))}
@@ -43,7 +43,7 @@ body.no-frames .add-reader-row{margin:8px auto 12px;padding:0 8px}
 @media(max-width:520px){.period-row{grid-template-columns:minmax(0,1fr) 78px 78px auto}.period-row input{padding:8px 5px;font-size:12px}}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 3.9.7 · Diagnostic des requêtes Statbate</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 3.9.8 · Statbate intégré</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger toutes les vignettes</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="backupData">Sauvegarder</button><button class="btn" id="restoreData">Restaurer</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
 <section class="period-panel">
@@ -78,6 +78,15 @@ body.no-frames .add-reader-row{margin:8px auto 12px;padding:0 8px}
   <button class="btn primary" id="runStatbateTest" type="button">Tester la requête</button>
  </div>
  <pre id="statbateTestResult" class="discover-status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#101116;border:1px solid var(--line);border-radius:9px;padding:12px;min-height:54px">En attente du test.</pre>
+ <h2 style="margin-top:20px">Statbate intégré</h2>
+ <p>Consulte ici la fiche Statbate du pseudo choisi. Si la page refuse l'affichage intégré, utilise le bouton pour l'ouvrir dans un nouvel onglet.</p>
+ <div class="discover-search">
+  <input id="statbateFramePseudo" type="text" value="lynellivins" placeholder="Pseudo Chaturbate" autocapitalize="none" autocomplete="off" spellcheck="false">
+  <button class="btn primary" id="loadStatbateFrame" type="button">Afficher Statbate</button>
+  <button class="btn" id="openStatbateTab" type="button">Nouvel onglet</button>
+ </div>
+ <iframe id="statbateFrame" title="Statbate – profils similaires" src="https://statbate.com/search/cb/lynellivins" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="display:block;width:100%;height:720px;border:1px solid var(--line);border-radius:10px;background:#08090d"></iframe>
+ <p class="discover-status">Note : l'affichage intégré dépend des règles de sécurité de Statbate. Même si la page s'affiche, le navigateur empêche MultiStream de lire directement son contenu entre deux domaines.</p>
 </section>
 <div class="foot">Chaque période conserve ses propres pseudonymes dans le navigateur de cet appareil. La période affichée suit automatiquement l'heure locale et les horaires que tu as définis. Cette page ne collecte ni ne transmet tes saisies à un service tiers ; les lecteurs se connectent directement à Chaturbate. Réservé aux adultes (18+).</div>
 <script>
@@ -430,6 +439,20 @@ document.getElementById('addPastedRooms').addEventListener('click',()=>{
  roomLinks.value='';
 });
 document.getElementById('clearPastedRooms').addEventListener('click',()=>{roomLinks.value='';});
+
+// Statbate intégré : navigation dans une iframe, sans prétendre contourner CORS.
+function statbateProfileUrl(value){const pseudo=clean(value||'');return pseudo?'https://statbate.com/search/cb/'+encodeURIComponent(pseudo):'';}
+function loadStatbateEmbedded(){
+ const value=document.getElementById('statbateFramePseudo').value;
+ const url=statbateProfileUrl(value);
+ if(!url){document.getElementById('statbateTestResult').textContent='Indique un pseudo pour afficher Statbate.';return;}
+ document.getElementById('statbateFrame').src=url;
+}
+document.getElementById('loadStatbateFrame').addEventListener('click',loadStatbateEmbedded);
+document.getElementById('openStatbateTab').addEventListener('click',()=>{
+ const url=statbateProfileUrl(document.getElementById('statbateFramePseudo').value);
+ if(url)window.open(url,'_blank','noopener');
+});
 
 // Diagnostic indépendant : teste fetch/CORS puis l'extraction, sans créer de lecteurs.
 document.getElementById('runStatbateTest').addEventListener('click', async ()=>{
