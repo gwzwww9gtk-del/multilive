@@ -43,7 +43,7 @@ body.no-frames .add-reader-row{margin:8px auto 12px;padding:0 8px}
 @media(max-width:520px){.period-row{grid-template-columns:minmax(0,1fr) 78px 78px auto}.period-row input{padding:8px 5px;font-size:12px}}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 3.9.5 · Statbate automatique · commandes adaptées</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 3.9.7 · Diagnostic des requêtes Statbate</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger toutes les vignettes</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="backupData">Sauvegarder</button><button class="btn" id="restoreData">Restaurer</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
 <section class="period-panel">
@@ -69,6 +69,15 @@ body.no-frames .add-reader-row{margin:8px auto 12px;padding:0 8px}
   <button class="btn" id="clearPastedRooms">Effacer</button>
  </div>
  <div class="discover-status" id="discoverStatus">Les salons ajoutés seront placés dans la période actuellement sélectionnée.</div>
+</section>
+<section class="discover" id="statbateTest">
+ <h2>Test de connexion Statbate</h2>
+ <p>Cette zone teste séparément l'accès à une fiche publique Statbate, sans ajouter de lecteur. Elle indique si la requête aboutit et si les profils similaires peuvent être extraits.</p>
+ <div class="discover-search">
+  <input id="statbateTestPseudo" type="text" value="lynellivins" placeholder="Pseudo Chaturbate à tester" autocapitalize="none" autocomplete="off" spellcheck="false">
+  <button class="btn primary" id="runStatbateTest" type="button">Tester la requête</button>
+ </div>
+ <pre id="statbateTestResult" class="discover-status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#101116;border:1px solid var(--line);border-radius:9px;padding:12px;min-height:54px">En attente du test.</pre>
 </section>
 <div class="foot">Chaque période conserve ses propres pseudonymes dans le navigateur de cet appareil. La période affichée suit automatiquement l'heure locale et les horaires que tu as définis. Cette page ne collecte ni ne transmet tes saisies à un service tiers ; les lecteurs se connectent directement à Chaturbate. Réservé aux adultes (18+).</div>
 <script>
@@ -275,7 +284,12 @@ async function addSimilar(sourceId){
  setSimilarStatus(sourceId,'Interrogation de Statbate pour « '+source+' »…');
  try{
   const url='https://statbate.com/search/cb/'+encodeURIComponent(source);
-  const response=await fetch(url,{method:'GET',mode:'cors',credentials:'omit',headers:{'Accept':'text/html'}});
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),12000);
+  let response;
+  try{response=await fetch(url,{method:'GET',mode:'cors',credentials:'omit',headers:{'Accept':'text/html'},signal:controller.signal});}
+  catch(fetchError){if(controller.signal.aborted)throw new Error('Délai dépassé après 12 secondes : Statbate ne répond pas à la requête automatique depuis cette page (CORS ou accès réseau).');throw fetchError;}
+  finally{clearTimeout(timeout);}
   if(!response.ok)throw new Error('HTTP '+response.status);
   const html=await response.text();
   const picks=extractStatbateSimilar(html,source);
@@ -292,7 +306,7 @@ async function addSimilar(sourceId){
   setSimilarStatus(sourceId,fresh.length+' salon(s) ajouté(s) automatiquement : '+fresh.join(', ')+(fresh.length<3?' · seulement '+fresh.length+' nouveau(x) disponible(s).':''));
  }catch(error){
   const msg=String(error&&error.message||error);
-  if(/Failed to fetch|Load failed|NetworkError|CORS/i.test(msg))setSimilarStatus(sourceId,'Accès automatique bloqué par le navigateur (CORS). Statbate doit autoriser la lecture depuis GitHub Pages.');
+  if(/Failed to fetch|Load failed|NetworkError|CORS/i.test(msg))setSimilarStatus(sourceId,'Accès automatique refusé ou bloqué par le navigateur (CORS/réseau).');
   else setSimilarStatus(sourceId,'Impossible de récupérer Statbate : '+msg+'.');
  }finally{
   if(button){button.disabled=false;button.textContent='+ Similaire';}
@@ -416,4 +430,52 @@ document.getElementById('addPastedRooms').addEventListener('click',()=>{
  roomLinks.value='';
 });
 document.getElementById('clearPastedRooms').addEventListener('click',()=>{roomLinks.value='';});
+
+// Diagnostic indépendant : teste fetch/CORS puis l'extraction, sans créer de lecteurs.
+document.getElementById('runStatbateTest').addEventListener('click', async ()=>{
+ const input=document.getElementById('statbateTestPseudo');
+ const button=document.getElementById('runStatbateTest');
+ const output=document.getElementById('statbateTestResult');
+ const pseudo=clean(input.value||'');
+ if(!pseudo){output.textContent='ERREUR : indique un pseudo Chaturbate.';return;}
+ const url='https://statbate.com/search/cb/'+encodeURIComponent(pseudo);
+ button.disabled=true;button.textContent='Test en cours…';
+ const lines=['Pseudo : '+pseudo,'URL : '+url,'Étape 1/3 : connexion…'];
+ output.textContent=lines.join('\n');
+ const started=performance.now();
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),15000);
+ try{
+  const response=await fetch(url,{method:'GET',mode:'cors',credentials:'omit',headers:{'Accept':'text/html'},signal:controller.signal,cache:'no-store'});
+  lines.push('Étape 1/3 : réponse reçue en '+Math.round(performance.now()-started)+' ms.');
+  lines.push('HTTP : '+response.status+' '+response.statusText);
+  lines.push('URL finale : '+response.url);
+  lines.push('Type de réponse : '+response.type);
+  output.textContent=lines.join('\n');
+  if(!response.ok)throw new Error('Statbate a répondu avec HTTP '+response.status+'.');
+  lines.push('Étape 2/3 : lecture du HTML…');output.textContent=lines.join('\n');
+  const html=await response.text();
+  lines.push('HTML reçu : '+html.length+' caractères.');
+  lines.push('Étape 3/3 : recherche de « Similar Models »…');output.textContent=lines.join('\n');
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  const title=(doc.querySelector('title')?.textContent||'(titre absent)').trim();
+  const heading=[...doc.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"]')].some(el=>/similar\s+models/i.test((el.textContent||'').replace(/\s+/g,' ').trim()));
+  const links=[...doc.querySelectorAll('a[href]')].filter(a=>/\/search\/cb\//i.test(a.getAttribute('href')||''));
+  const profiles=extractStatbateSimilar(html,pseudo);
+  lines.push('Titre de page : '+title);
+  lines.push('Titre « Similar Models » détecté : '+(heading?'OUI':'NON'));
+  lines.push('Liens de profils /search/cb/ trouvés : '+links.length);
+  lines.push('Pseudos extraits : '+profiles.length+(profiles.length?'\n'+profiles.slice(0,12).join(', '):''));
+  lines.push(profiles.length?'RÉSULTAT : requête et extraction fonctionnent.':'RÉSULTAT : requête autorisée, mais extraction des profils à corriger.');
+ }catch(error){
+  const msg=error?.name==='AbortError'?'DÉLAI DÉPASSÉ après 15 secondes.':String(error?.message||error);
+  lines.push('ÉCHEC : '+msg);
+  lines.push(/Failed to fetch|Load failed|NetworkError|fetch/i.test(msg)?'Diagnostic probable : navigateur/CORS/réseau a empêché la lecture de la réponse.':'Diagnostic : la requête a échoué avant l’extraction.');
+ }finally{
+  clearTimeout(timer);
+  lines.push('Durée totale : '+Math.round(performance.now()-started)+' ms.');
+  output.textContent=lines.join('\n');
+  button.disabled=false;button.textContent='Tester la requête';
+ }
+});
 </script></body></html>
