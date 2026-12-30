@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v3.9.9</title>
+<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v4.0</title>
 <style>
 :root{color-scheme:dark;--bg:#101116;--panel:#1b1d25;--line:#303340;--muted:#a7a9b5;--accent:#d9a7ff;--text:#f6f3fa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 12px calc(18px + env(safe-area-inset-bottom))}
@@ -43,7 +43,7 @@ body.no-frames .add-reader-row{margin:8px auto 12px;padding:0 8px}
 @media(max-width:520px){.period-row{grid-template-columns:minmax(0,1fr) 78px 78px auto}.period-row input{padding:8px 5px;font-size:12px}}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 3.9.9 · Statbate intégré · URL corrigée</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.0 · Raccourci iOS Similar · retour automatique</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger toutes les vignettes</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="backupData">Sauvegarder</button><button class="btn" id="restoreData">Restaurer</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
 <section class="period-panel">
@@ -249,77 +249,49 @@ function makeTile(i){
  if(insertAfter!==undefined&&document.getElementById('tile'+insertAfter))document.getElementById('tile'+insertAfter).after(tile);else grid.appendChild(tile);
  if(names[i]){input.value=names[i];document.getElementById('label'+i).textContent=names[i];document.getElementById('open'+i).href=roomUrl(names[i]);}
 }
-// Récupération automatique des profils « Similar Models » depuis la fiche publique Statbate.
-// Aucun raccourci ni collage : cette fonction dépend toutefois de l'autorisation CORS de Statbate.
-function extractStatbateSimilar(html, source){
- const doc=new DOMParser().parseFromString(html,'text/html');
- const heading=[...doc.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"]')]
-  .find(el=>/similar\s+models/i.test((el.textContent||'').replace(/\s+/g,' ').trim()));
- let anchors=[];
- if(heading){
-  let node=heading;
-  for(let depth=0;depth<5&&node;depth++,node=node.parentElement){
-   const found=[...node.querySelectorAll('a[href]')].filter(a=>/\/search\/cb\//i.test(a.getAttribute('href')||''));
-   if(found.length){anchors=found;break;}
-  }
-  if(!anchors.length){
-   let node=heading.parentElement;
-   for(let depth=0;depth<4&&node;depth++,node=node.nextElementSibling){
-    if(!node)break;
-    anchors.push(...[...node.querySelectorAll('a[href]')].filter(a=>/\/search\/cb\//i.test(a.getAttribute('href')||'')));
-   }
-  }
- }
- // Repli : certaines versions de la page peuvent ne pas exposer un titre sémantique.
- if(!anchors.length) anchors=[...doc.querySelectorAll('a[href]')].filter(a=>/\/search\/cb\//i.test(a.getAttribute('href')||''));
- const out=[];const seen=new Set([source.toLowerCase()]);
- for(const a of anchors){
-  try{
-   const u=new URL(a.getAttribute('href'), 'https://statbate.com');
-   if(u.hostname!=='statbate.com'&&u.hostname!=='www.statbate.com')continue;
-   const m=u.pathname.match(/^\/search\/cb\/([^/]+)/i);if(!m)continue;
-   const pseudo=decodeURIComponent(m[1]).trim();const key=pseudo.toLowerCase();
-   if(!pseudo||seen.has(key))continue;
-   seen.add(key);out.push(pseudo);
-  }catch(e){}
- }
- return out;
+// Lancement du raccourci iOS « Similar » et récupération de son résultat via x-callback-url.
+function shortcutRunUrl(sourceId, source){
+ const returnUrl=new URL(location.href);
+ returnUrl.search='';returnUrl.hash='';
+ returnUrl.searchParams.set('msSimilarFor',String(sourceId));
+ returnUrl.searchParams.set('msPeriod',String(activePeriodId));
+ const params=new URLSearchParams({name:'Similar',input:'text',text:source,'x-success':returnUrl.toString()});
+ return 'shortcuts://x-callback-url/run-shortcut?'+params.toString();
 }
-async function addSimilar(sourceId){
+function parseShortcutNames(result){
+ return [...new Map(String(result||'').split(/[\r\n]+/).map(clean).filter(Boolean).map(n=>[n.toLowerCase(),n])).values()];
+}
+function handleSimilarCallback(){
+ const params=new URLSearchParams(location.search);
+ const sourceIdText=params.get('msSimilarFor');
+ if(sourceIdText===null)return;
+ const sourceId=Number(sourceIdText);
+ const result=params.get('result')||'';
+ const requestedPeriod=params.get('msPeriod');
+ // Retire les paramètres de retour pour éviter de rejouer l'ajout au prochain rafraîchissement.
+ history.replaceState({},'',location.pathname+location.hash);
+ if(requestedPeriod&&periods.some(p=>String(p.id)===requestedPeriod)&&requestedPeriod!==String(activePeriodId))switchPeriod(requestedPeriod,false);
+ if(!Number.isInteger(sourceId)||!ids.includes(sourceId))return;
+ const candidates=parseShortcutNames(result);
+ if(!candidates.length){setSimilarStatus(sourceId,'Le raccourci a terminé, mais aucun pseudo n’a été renvoyé. Vérifie que « Combiner le texte » est bien la dernière action du raccourci.');return;}
+ const current=new Set(ids.map(id=>clean(names[id]||'').toLowerCase()).filter(Boolean));
+ const fresh=candidates.filter(name=>!current.has(name.toLowerCase())).slice(0,3);
+ if(!fresh.length){setSimilarStatus(sourceId,'Les profils similaires reçus sont déjà présents dans cette période.');return;}
+ if(activeLive>=0)stopLive();
+ const sourceIndex=ids.indexOf(sourceId);const insertAt=sourceIndex>=0?sourceIndex+1:ids.length;
+ const newIds=fresh.map(()=>nextId++);ids.splice(insertAt,0,...newIds);
+ newIds.forEach((id,index)=>{names[id]=fresh[index];save();makeTile(id);});
+ let anchor=document.getElementById('tile'+sourceId);
+ newIds.forEach(id=>{const tile=document.getElementById('tile'+id);if(anchor&&tile){anchor.after(tile);anchor=tile;}load(id);});
+ setSimilarStatus(sourceId,fresh.length+' nouveau(x) salon(s) ajouté(s) : '+fresh.join(', ')+'. (3 maximum ; disponibilité en ligne à vérifier séparément.)');
+}
+function addSimilar(sourceId){
  const source=clean(names[sourceId]||document.getElementById('name'+sourceId)?.value||'');
  if(!source){setSimilarStatus(sourceId,'Ajoute d’abord un pseudo à cette vignette.');return;}
- const button=document.querySelector('[data-similar="'+sourceId+'"]');
- if(button){button.disabled=true;button.textContent='Recherche…';}
- setSimilarStatus(sourceId,'Interrogation de Statbate pour « '+source+' »…');
- try{
-  const url='https://statbate.com/search/1/'+encodeURIComponent(source);
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),12000);
-  let response;
-  try{response=await fetch(url,{method:'GET',mode:'cors',credentials:'omit',headers:{'Accept':'text/html'},signal:controller.signal});}
-  catch(fetchError){if(controller.signal.aborted)throw new Error('Délai dépassé après 12 secondes : Statbate ne répond pas à la requête automatique depuis cette page (CORS ou accès réseau).');throw fetchError;}
-  finally{clearTimeout(timeout);}
-  if(!response.ok)throw new Error('HTTP '+response.status);
-  const html=await response.text();
-  const picks=extractStatbateSimilar(html,source);
-  if(!picks.length){setSimilarStatus(sourceId,'Statbate a répondu, mais aucun profil « Similar Models » exploitable n’a été trouvé.');return;}
-  const current=new Set(ids.map(id=>clean(names[id]||'').toLowerCase()).filter(Boolean));
-  const fresh=picks.filter(name=>!current.has(name.toLowerCase())).slice(0,3);
-  if(!fresh.length){setSimilarStatus(sourceId,'Les profils similaires trouvés sont déjà présents dans cette période.');return;}
-  if(activeLive>=0)stopLive();
-  const sourceIndex=ids.indexOf(sourceId);const insertAt=sourceIndex>=0?sourceIndex+1:ids.length;
-  const newIds=fresh.map(()=>nextId++);ids.splice(insertAt,0,...newIds);
-  newIds.forEach((id,index)=>{names[id]=fresh[index];save();makeTile(id);});
-  let anchor=document.getElementById('tile'+sourceId);
-  newIds.forEach(id=>{const tile=document.getElementById('tile'+id);if(anchor&&tile){anchor.after(tile);anchor=tile;}load(id);});
-  setSimilarStatus(sourceId,fresh.length+' salon(s) ajouté(s) automatiquement : '+fresh.join(', ')+(fresh.length<3?' · seulement '+fresh.length+' nouveau(x) disponible(s).':''));
- }catch(error){
-  const msg=String(error&&error.message||error);
-  if(/Failed to fetch|Load failed|NetworkError|CORS/i.test(msg))setSimilarStatus(sourceId,'Accès automatique refusé ou bloqué par le navigateur (CORS/réseau).');
-  else setSimilarStatus(sourceId,'Impossible de récupérer Statbate : '+msg+'.');
- }finally{
-  if(button){button.disabled=false;button.textContent='+ Similaire';}
- }
+ const url=shortcutRunUrl(sourceId,source);
+ setSimilarStatus(sourceId,'Ouverture du raccourci Similar pour « '+source+' »…');
+ // Navigation directe déclenchée par le toucher de l’utilisateur : iOS ouvre Raccourcis.
+ location.href=url;
 }
 
 function currentPeriod(){
@@ -353,6 +325,7 @@ function updateAutomaticPeriod(){
 }
 activePeriodId=currentPeriod().id;
 switchPeriod(activePeriodId,true);
+handleSimilarCallback();
 document.getElementById('addReader').addEventListener('click',()=>{const id=nextId++;ids.push(id);names[id]='';save();makeTile(id);document.getElementById('tile'+id).scrollIntoView({behavior:'smooth',block:'center'});});
 document.getElementById('borderToggle').addEventListener('click',()=>{const enabled=document.body.classList.toggle('no-frames'),button=document.getElementById('borderToggle');button.textContent=enabled?'Afficher les bordures':'Masquer les bordures';button.setAttribute('aria-pressed',String(enabled));});
 document.getElementById('loadAll').addEventListener('click',()=>{
