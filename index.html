@@ -43,9 +43,10 @@ body.no-frames .add-reader-row{margin:8px auto 12px;padding:0 8px}
 @media(max-width:520px){.period-row{grid-template-columns:minmax(0,1fr) 78px 78px auto}.period-row input{padding:8px 5px;font-size:12px}}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.0 · Raccourci iOS Similar · retour automatique</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.0.1 · Diagnostic lancement Similar</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger toutes les vignettes</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="backupData">Sauvegarder</button><button class="btn" id="restoreData">Restaurer</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
+<section class="discover" id="similarDebugPanel" style="margin-top:12px"><h2>Diagnostic « Similar »</h2><pre id="similarDebug" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#101116;border:1px solid var(--line);border-radius:9px;padding:12px;margin:8px 0">En attente : appuie sur « + Similaire » dans une vignette.</pre></section>
 <section class="period-panel">
  <div class="period-current" id="periodCurrent">Période active selon l'heure locale</div>
  <div class="period-tabs" id="periodTabs"></div>
@@ -286,12 +287,21 @@ function handleSimilarCallback(){
  setSimilarStatus(sourceId,fresh.length+' nouveau(x) salon(s) ajouté(s) : '+fresh.join(', ')+'. (3 maximum ; disponibilité en ligne à vérifier séparément.)');
 }
 function addSimilar(sourceId){
- const source=clean(names[sourceId]||document.getElementById('name'+sourceId)?.value||'');
- if(!source){setSimilarStatus(sourceId,'Ajoute d’abord un pseudo à cette vignette.');return;}
+ const debug=document.getElementById('similarDebug');
+ const lines=[];
+ const report=()=>{if(debug)debug.textContent=lines.join('\n');};
+ lines.push('1/5 — Clic reçu par JavaScript : OK');report();
+ const input=document.getElementById('name'+sourceId);
+ const source=clean(names[sourceId]||input?.value||'');
+ lines.push('2/5 — Lecteur source : '+(Number.isInteger(sourceId)&&ids.includes(sourceId)?'OK (flux '+(ids.indexOf(sourceId)+1)+')':'ÉCHEC'));
+ lines.push('3/5 — Pseudo transmis : '+(source?source:'ABSENT'));report();
+ if(!source){setSimilarStatus(sourceId,'Ajoute d’abord un pseudo à cette vignette.');lines.push('4/5 — URL du raccourci : NON GÉNÉRÉE');report();return;}
  const url=shortcutRunUrl(sourceId,source);
- setSimilarStatus(sourceId,'Ouverture du raccourci Similar pour « '+source+' »…');
- // Navigation directe déclenchée par le toucher de l’utilisateur : iOS ouvre Raccourcis.
- location.href=url;
+ lines.push('4/5 — URL du raccourci : '+(url.startsWith('shortcuts://x-callback-url/run-shortcut?')?'OK':'ÉCHEC'));
+ lines.push('5/5 — Lien de lancement prêt. Touche le lien ci-dessous pour demander l’ouverture de Raccourcis. Le navigateur ne permet pas à la page de confirmer à lui seul que l’app a démarré.');
+ const link=document.createElement('a');link.href=url;link.textContent='LANCER LE RACCOURCI SIMILAR';link.style.cssText='display:inline-block;margin-top:8px;padding:10px 12px;border-radius:8px;background:#70439a;color:white;font-weight:700;text-decoration:none';
+ if(debug){debug.textContent='';const pre=document.createElement('div');pre.textContent=lines.join('\n');debug.appendChild(pre);debug.appendChild(link);}
+ setSimilarStatus(sourceId,'Diagnostic prêt : touche « LANCER LE RACCOURCI SIMILAR » dans la zone Diagnostic en haut de page.');
 }
 
 function currentPeriod(){
