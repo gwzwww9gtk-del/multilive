@@ -43,7 +43,7 @@ body.no-frames .add-reader-row{margin:8px auto 12px;padding:0 8px}
 @media(max-width:520px){.period-row{grid-template-columns:minmax(0,1fr) 78px 78px auto}.period-row input{padding:8px 5px;font-size:12px}}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.8 · Conservation des pseudos</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.9 · Conservation des pseudos</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger toutes les vignettes</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="backupData">Sauvegarder</button><button class="btn" id="restoreData">Restaurer</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
 <section class="discover" id="similarDebugPanel" style="margin-top:12px"><h2>Lancement « Similar »</h2><pre id="similarDebug" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#101116;border:1px solid var(--line);border-radius:9px;padding:12px;margin:8px 0">Appuie sur « + Similaire » dans une vignette pour lancer le raccourci.</pre></section>
@@ -76,7 +76,8 @@ body.no-frames .add-reader-row{margin:8px auto 12px;padding:0 8px}
  <p>Cette zone teste séparément l'accès à une fiche publique Statbate, sans ajouter de lecteur. Elle indique si la requête aboutit et si les profils similaires peuvent être extraits.</p>
  <div class="discover-search">
   <input id="statbateTestPseudo" type="text" value="lynellivins" placeholder="Pseudo Chaturbate à tester" autocapitalize="none" autocomplete="off" spellcheck="false">
-  <button class="btn primary" id="runStatbateTest" type="button">Tester la requête</button>
+  <button class="btn primary" id="runStatbateTest" type="button">Tester la fiche</button>
+  <button class="btn" id="runStatbateOnlineTest" type="button">Tester la liste en ligne</button>
  </div>
  <pre id="statbateTestResult" class="discover-status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#101116;border:1px solid var(--line);border-radius:9px;padding:12px;min-height:54px">En attente du test.</pre>
  <h2 style="margin-top:20px">Statbate intégré</h2>
@@ -487,6 +488,50 @@ document.getElementById('openStatbateTab').addEventListener('click',()=>{
 });
 
 // Diagnostic indépendant : teste fetch/CORS puis l'extraction, sans créer de lecteurs.
+// Diagnostic de faisabilité : la page publique /online est-elle lisible
+// depuis GitHub Pages et contient-elle les pseudos dans son HTML initial ?
+document.getElementById('runStatbateOnlineTest').addEventListener('click', async ()=>{
+ const button=document.getElementById('runStatbateOnlineTest');
+ const output=document.getElementById('statbateTestResult');
+ button.disabled=true;button.textContent='Test en cours…';
+ const lines=['Test de la liste publique Statbate /online','URL : https://statbate.com/online','Connexion…'];
+ output.textContent=lines.join('\\n');
+ const started=performance.now();
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),15000);
+ try{
+  const response=await fetch('https://statbate.com/online',{method:'GET',mode:'cors',credentials:'omit',headers:{'Accept':'text/html'},signal:controller.signal,cache:'no-store'});
+  lines.push('HTTP : '+response.status+' '+response.statusText);
+  lines.push('Type : '+response.type);
+  if(!response.ok)throw new Error('Statbate a répondu HTTP '+response.status+'.');
+  const html=await response.text();
+  lines.push('HTML reçu : '+html.length+' caractères.');
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  const anchors=[...doc.querySelectorAll('a[href]')];
+  const profileLinks=anchors.filter(a=>/\\/search\\/(?:1|cb)\\//i.test(a.getAttribute('href')||''));
+  const roomLinks=anchors.filter(a=>/chaturbate\\.com\\//i.test(a.href||'')&&!/\\/(?:about|terms|privacy|support)\\/?$/i.test(a.pathname||''));
+  const usernames=[...new Set(profileLinks.map(a=>(a.getAttribute('href').match(/\\/search\\/(?:1|cb)\\/([^/?#]+)/i)||[])[1]).filter(Boolean))];
+  lines.push('Titre : '+(doc.querySelector('title')?.textContent||'(absent)').trim());
+  lines.push('Liens de profils Statbate détectés : '+profileLinks.length);
+  lines.push('Liens Chaturbate détectés : '+roomLinks.length);
+  lines.push('Pseudos exemples : '+(usernames.slice(0,15).join(', ')||'(aucun)'));
+  if(profileLinks.length){
+   lines.push('RÉSULTAT : la liste est lisible et les pseudos sont présents dans le HTML.');
+  }else{
+   lines.push('RÉSULTAT : la page répond, mais aucun lien de profil exploitable n’est présent dans le HTML initial. Elle peut charger ses lignes par JavaScript ou utiliser une autre structure.');
+  }
+ }catch(error){
+  const msg=error?.name==='AbortError'?'Délai dépassé après 15 secondes.':String(error?.message||error);
+  lines.push('ÉCHEC : '+msg);
+  lines.push(/Failed to fetch|Load failed|NetworkError|fetch/i.test(msg)?'Diagnostic : Safari bloque la lecture inter-domaines (CORS/réseau).':'Diagnostic : la requête n’a pas abouti.');
+ }finally{
+  clearTimeout(timer);
+  lines.push('Durée : '+Math.round(performance.now()-started)+' ms.');
+  output.textContent=lines.join('\\n');
+  button.disabled=false;button.textContent='Tester la liste en ligne';
+ }
+});
+
 document.getElementById('runStatbateTest').addEventListener('click', async ()=>{
  const input=document.getElementById('statbateTestPseudo');
  const button=document.getElementById('runStatbateTest');
