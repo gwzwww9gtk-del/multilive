@@ -43,7 +43,7 @@ body.no-frames .add-reader-row{margin:8px auto 12px;padding:0 8px}
 @media(max-width:520px){.period-row{grid-template-columns:minmax(0,1fr) 78px 78px auto}.period-row input{padding:8px 5px;font-size:12px}}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.4 · Conservation des pseudos</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.5 · Conservation des pseudos</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger toutes les vignettes</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="backupData">Sauvegarder</button><button class="btn" id="restoreData">Restaurer</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
 <section class="discover" id="similarDebugPanel" style="margin-top:12px"><h2>Lancement « Similar »</h2><pre id="similarDebug" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#101116;border:1px solid var(--line);border-radius:9px;padding:12px;margin:8px 0">Appuie sur « + Similaire » dans une vignette pour lancer le raccourci.</pre></section>
@@ -358,7 +358,10 @@ window.addEventListener('storage',event=>{
   if(!Array.isArray(updated))return;
   const active=updated.find(p=>String(p.id)===String(activePeriodId));
   if(!active)return;
+  // Recharge l'état reçu sans sauvegarder d'abord les anciennes données
+  // de cet onglet : switchPeriod() sauvegarde normalement la période active.
   periods=updated;
+  periodsInitialized=false;
   switchPeriod(activePeriodId,false);
  }catch(error){console.warn('Synchronisation MultiStream impossible',error);}
 });
