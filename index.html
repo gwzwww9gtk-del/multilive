@@ -43,7 +43,7 @@ body.no-frames .add-reader-row{margin:8px auto 12px;padding:0 8px}
 @media(max-width:520px){.period-row{grid-template-columns:minmax(0,1fr) 78px 78px auto}.period-row input{padding:8px 5px;font-size:12px}}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.5 · Conservation des pseudos</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.6 · Conservation des pseudos</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger toutes les vignettes</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="backupData">Sauvegarder</button><button class="btn" id="restoreData">Restaurer</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
 <section class="discover" id="similarDebugPanel" style="margin-top:12px"><h2>Lancement « Similar »</h2><pre id="similarDebug" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#101116;border:1px solid var(--line);border-radius:9px;padding:12px;margin:8px 0">Appuie sur « + Similaire » dans une vignette pour lancer le raccourci.</pre></section>
@@ -256,6 +256,10 @@ function shortcutRunUrl(sourceId, source){
  returnUrl.search='';returnUrl.hash='';
  returnUrl.searchParams.set('msSimilarFor',String(sourceId));
  returnUrl.searchParams.set('msPeriod',String(activePeriodId));
+ // Transporte aussi une copie complète des périodes dans l'URL de retour.
+ // Le nouvel onglet Safari peut ainsi restaurer les anciens pseudos même si
+ // son stockage local n'a pas été relu comme celui de l'onglet d'origine.
+ returnUrl.searchParams.set('msSnapshot',JSON.stringify(periods));
  const params=new URLSearchParams({name:'Similar',input:'text',text:source,'x-success':returnUrl.toString()});
  return 'shortcuts://x-callback-url/run-shortcut?'+params.toString();
 }
@@ -269,6 +273,15 @@ function handleSimilarCallback(){
  const sourceId=Number(sourceIdText);
  const result=params.get('result')||'';
  const requestedPeriod=params.get('msPeriod');
+ const snapshotText=params.get('msSnapshot');
+ // Restaure d'abord l'état complet capturé avant le départ vers Raccourcis.
+ // C'est indépendant du partage du localStorage entre onglets Safari.
+ if(snapshotText){
+  try{
+   const snapshot=JSON.parse(snapshotText);
+   if(Array.isArray(snapshot)&&snapshot.length&&snapshot.every(p=>p&&typeof p==='object'&&Array.isArray(p.rooms)))periods=snapshot;
+  }catch(error){console.warn('Snapshot MultiStream invalide',error);}
+ }
  // Retire les paramètres de retour pour éviter de rejouer l'ajout au prochain rafraîchissement.
  history.replaceState({},'',location.pathname+location.hash);
  if(requestedPeriod&&periods.some(p=>String(p.id)===requestedPeriod)&&requestedPeriod!==String(activePeriodId))switchPeriod(requestedPeriod,false);
