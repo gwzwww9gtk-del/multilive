@@ -230,10 +230,10 @@ function load(i){
 }
 function makeTile(i){
  const tile=document.createElement('section');tile.className='tile';tile.id='tile'+i;
- tile.innerHTML=`<div class="tilehead"><span class="num">FLUX ${ids.indexOf(i)+1}</span><span class="room" id="label${i}">Aucun salon</span></div><div class="similar-status" id="similarStatus${i}" aria-live="polite"></div><div class="screen preview-screen" id="screen${i}"><div class="empty">Entre un pseudonyme<br>pour afficher l’aperçu</div></div><div class="controls"><input id="name${i}" type="text" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Pseudonyme Chaturbate"><button class="btn primary" data-load="${i}">Aperçu</button><button class="btn" data-live="${i}">Direct</button><button class="btn similar-btn" data-similar="${i}" type="button">+ Similaire</button></div><div class="links"><a id="open${i}" href="#" target="_blank" rel="noopener">Ouvrir le salon ↗</a><a href="#" data-remove="${i}">Supprimer le lecteur</a></div>`;
+ tile.innerHTML=`<div class="tilehead"><span class="num">FLUX ${ids.indexOf(i)+1}</span><span class="room" id="label${i}">Aucun salon</span></div><div class="similar-status" id="similarStatus${i}" aria-live="polite"></div><div class="screen preview-screen" id="screen${i}"><div class="empty">Entre un pseudonyme<br>pour afficher l’aperçu</div></div><div class="controls"><input id="name${i}" type="text" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Pseudonyme Chaturbate"><button class="btn primary" data-load="${i}">Aperçu</button><button class="btn" data-live="${i}">Direct</button><a class="btn similar-btn" data-similar="${i}" href="#" role="button">+ Similaire</a></div><div class="links"><a id="open${i}" href="#" target="_blank" rel="noopener">Ouvrir le salon ↗</a><a href="#" data-remove="${i}">Supprimer le lecteur</a></div>`;
  const input=tile.querySelector('input');input.value=names[i]||'';input.addEventListener('change',()=>{names[i]=clean(input.value);input.value=names[i];save();});
  tile.querySelector('[data-load]').addEventListener('click',()=>load(i));
- tile.querySelector('[data-similar]').addEventListener('click',()=>addSimilar(i));
+ tile.querySelector('[data-similar]').addEventListener('click',e=>prepareSimilarLink(e,i));
  tile.querySelector('[data-live]').addEventListener('click',()=>{if(activeLive===i)stopLive();else startLive(i)});
  tile.querySelector('#screen'+i).addEventListener('click',()=>{
   if(activeLive===i)return;
@@ -286,24 +286,22 @@ function handleSimilarCallback(){
  newIds.forEach(id=>{const tile=document.getElementById('tile'+id);if(anchor&&tile){anchor.after(tile);anchor=tile;}load(id);});
  setSimilarStatus(sourceId,fresh.length+' salon(s) ajouté(s) : '+fresh.join(', ')+'. Attention : le raccourci renvoie encore les pseudos sans statut en ligne ; le filtrage live reste à intégrer dans le raccourci.');
 }
-function addSimilar(sourceId){
+function prepareSimilarLink(event,sourceId){
  const debug=document.getElementById('similarDebug');
  const lines=[];
- const report=()=>{if(debug)debug.textContent=lines.join('\n');};
- lines.push('1/5 — Clic reçu par JavaScript : OK');report();
+ const report=()=>{if(debug)debug.textContent=lines.join('\\n');};
+ lines.push('1/5 — Appui direct sur le lien : OK');
  const input=document.getElementById('name'+sourceId);
  const source=clean(names[sourceId]||input?.value||'');
  lines.push('2/5 — Lecteur source : '+(Number.isInteger(sourceId)&&ids.includes(sourceId)?'OK (flux '+(ids.indexOf(sourceId)+1)+')':'ÉCHEC'));
- lines.push('3/5 — Pseudo transmis : '+(source?source:'ABSENT'));report();
- if(!source){setSimilarStatus(sourceId,'Ajoute d’abord un pseudo à cette vignette.');lines.push('4/5 — URL du raccourci : NON GÉNÉRÉE');report();return;}
+ lines.push('3/5 — Pseudo transmis : '+(source?source:'ABSENT'));
+ if(!source){event.preventDefault();lines.push('4/5 — URL du raccourci : NON GÉNÉRÉE');lines.push('5/5 — Lancement annulé : aucun pseudo.');report();setSimilarStatus(sourceId,'Ajoute d’abord un pseudo à cette vignette.');return;}
  const url=shortcutRunUrl(sourceId,source);
- lines.push('4/5 — URL du raccourci : '+(url.startsWith('shortcuts://x-callback-url/run-shortcut?')?'OK':'ÉCHEC'));
- lines.push('5/5 — Tentative d’ouverture automatique de Raccourcis…');
- const link=document.createElement('a');link.href=url;link.textContent='SI RIEN NE S’OUVRE : LANCER SIMILAR';link.style.cssText='display:inline-block;margin-top:8px;padding:10px 12px;border-radius:8px;background:#70439a;color:white;font-weight:700;text-decoration:none';
- if(debug){debug.textContent='';const pre=document.createElement('div');pre.textContent=lines.join('\n');debug.appendChild(pre);debug.appendChild(link);}
- setSimilarStatus(sourceId,'Ouverture de Similar demandée. Si Raccourcis ne s’ouvre pas, utilise le lien de secours dans le diagnostic.');
- // Appel synchrone dans le geste utilisateur : iOS peut alors autoriser le schéma shortcuts://.
- try{window.location.href=url;}catch(error){lines.push('ÉCHEC de navigation : '+String(error));report();}
+ event.currentTarget.href=url;
+ lines.push('4/5 — URL shortcuts:// préparée : OK');
+ lines.push('5/5 — Le navigateur reçoit directement ton appui sur le lien.');
+ report();
+ setSimilarStatus(sourceId,'Ouverture de Similar demandée. Si rien ne se passe, vérifie que le raccourci « Similar » est installé.');
 }
 
 function currentPeriod(){
