@@ -397,15 +397,25 @@ window.addEventListener('storage',event=>{
  }catch(error){console.warn('Synchronisation MultiStream impossible',error);}
 });
 document.getElementById('addReader').addEventListener('click',()=>{const id=nextId++;ids.push(id);names[id]='';save();makeTile(id);renumberFlux();document.getElementById('tile'+id).scrollIntoView({behavior:'smooth',block:'center'});});
-document.getElementById('removeEmpty').addEventListener('click',()=>{
+// Boutons inférieurs : délégation robuste, indépendante du rendu des lecteurs.
+document.addEventListener('click',event=>{
+ const borderButton=event.target.closest('#borderToggle');
+ if(borderButton){
+  const enabled=document.body.classList.toggle('no-frames');
+  borderButton.textContent=enabled?'Afficher les bordures':'Masquer les bordures';
+  borderButton.setAttribute('aria-pressed',String(enabled));
+  return;
+ }
+ const emptyButton=event.target.closest('#removeEmpty');
+ if(!emptyButton)return;
  const emptyIds=ids.filter(i=>!clean(names[i]||document.getElementById('name'+i)?.value||''));
- if(!emptyIds.length){const b=document.getElementById('removeEmpty');b.textContent='Aucun lecteur vide';setTimeout(()=>b.textContent='Supprimer les lecteurs « Aucun salon »',1600);return;}
- emptyIds.forEach(i=>{showEmpty(i);delete names[i];delete ages[i];});
+ if(!emptyIds.length){emptyButton.textContent='Aucun lecteur vide';setTimeout(()=>{if(emptyButton.isConnected)emptyButton.textContent='Supprimer les lecteurs « Aucun salon »';},1600);return;}
  ids=ids.filter(i=>!emptyIds.includes(i));
+ emptyIds.forEach(i=>{delete names[i];delete ages[i];delete previewNames[i];});
  save();renderGrid();
- const b=document.getElementById('removeEmpty');b.textContent=emptyIds.length+' lecteur(s) supprimé(s)';setTimeout(()=>b.textContent='Supprimer les lecteurs « Aucun salon »',1800);
+ emptyButton.textContent=emptyIds.length+' lecteur(s) supprimé(s)';
+ setTimeout(()=>{if(emptyButton.isConnected)emptyButton.textContent='Supprimer les lecteurs « Aucun salon »';},1800);
 });
-document.getElementById('borderToggle').addEventListener('click',()=>{const enabled=document.body.classList.toggle('no-frames'),button=document.getElementById('borderToggle');button.textContent=enabled?'Afficher les bordures':'Masquer les bordures';button.setAttribute('aria-pressed',String(enabled));});
 document.getElementById('loadAll').addEventListener('click',()=>{
  const button=document.getElementById('loadAll'),targets=ids.filter(i=>clean(document.getElementById('name'+i)?.value||''));
  if(!targets.length){button.textContent='Aucun pseudo à charger';setTimeout(()=>button.textContent='Charger toutes les vignettes',1800);return;}
