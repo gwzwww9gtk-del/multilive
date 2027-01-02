@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v4.12</title>
+<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v4.13</title>
 <style>
 :root{color-scheme:dark;--bg:#101116;--panel:#1b1d25;--line:#303340;--muted:#a7a9b5;--accent:#d9a7ff;--text:#f6f3fa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 12px calc(18px + env(safe-area-inset-bottom))}
@@ -43,7 +43,7 @@ body.no-frames .add-reader-row{margin:8px auto 12px;padding:0 8px}
 @media(max-width:520px){.period-row{grid-template-columns:minmax(0,1fr) 78px 78px auto}.period-row input{padding:8px 5px;font-size:12px}}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.12 · Similar : sélection aléatoire et conservation des lecteurs</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.13 · Aperçus restaurés automatiquement</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger toutes les vignettes</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="backupData">Sauvegarder</button><button class="btn" id="restoreData">Restaurer</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="btn" id="borderToggle" aria-pressed="false">Masquer les bordures</button><button class="btn" id="videoToggle" aria-pressed="true">Vue complète</button></div></header>
 <section class="discover" id="similarDebugPanel" style="margin-top:12px"><h2>Lancement « Similar »</h2><pre id="similarDebug" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#101116;border:1px solid var(--line);border-radius:9px;padding:12px;margin:8px 0">Appuie sur « + Similaire » dans une vignette pour lancer le raccourci.</pre></section>
@@ -249,7 +249,16 @@ function makeTile(i){
  tile.querySelector('[data-remove]').addEventListener('click',e=>{e.preventDefault();if(!confirm('Supprimer ce lecteur ?'))return;showEmpty(i);ids=ids.filter(x=>x!==i);delete names[i];save();renderGrid();});
  const insertAfter=tile.dataset.insertAfter;
  if(insertAfter!==undefined&&document.getElementById('tile'+insertAfter))document.getElementById('tile'+insertAfter).after(tile);else grid.appendChild(tile);
- if(names[i]){input.value=names[i];document.getElementById('label'+i).textContent=names[i];document.getElementById('open'+i).href=roomUrl(names[i]);}
+ if(names[i]){
+  const savedName=clean(names[i]);
+  names[i]=savedName;
+  input.value=savedName;
+  document.getElementById('label'+i).textContent=savedName;
+  document.getElementById('open'+i).href=roomUrl(savedName);
+  // Un pseudo restauré doit aussi être connu du système d'aperçu.
+  // Sans cette synchronisation, le toucher de la vignette croit qu'elle est vide.
+  if(savedName)startPreview(i,savedName);
+ }
 }
 // Lancement du raccourci iOS « Similar » et récupération de son résultat via x-callback-url.
 function shortcutRunUrl(sourceId, source){
@@ -296,16 +305,18 @@ function handleSimilarCallback(){
  if(!Number.isInteger(sourceId)||!ids.includes(sourceId))return;
  const candidates=parseShortcutNames(result);
  if(!candidates.length){setSimilarStatus(sourceId,'Le raccourci a terminé, mais aucun pseudo n’a été renvoyé. Vérifie que « Combiner le texte » est bien la dernière action du raccourci.');return;}
+ // Déduplique les candidats sans tenir compte de la casse, puis exclut
+ // uniquement les salons déjà enregistrés dans la période active.
+ const uniqueCandidates=[...new Map(candidates.map(name=>[name.toLowerCase(),name])).values()];
  const current=new Set(ids.map(id=>clean(names[id]||'').toLowerCase()).filter(Boolean));
- // Ne garde que les candidats absents de la période active, puis les mélange
- // pour éviter de toujours ouvrir les premiers résultats des classements.
- const pool=candidates.filter(name=>!current.has(name.toLowerCase()));
- for(let i=pool.length-1;i>0;i--){
+ const eligible=uniqueCandidates.filter(name=>!current.has(name.toLowerCase()));
+ // Mélange les candidats restants afin de ne pas toujours favoriser le classement.
+ for(let i=eligible.length-1;i>0;i--){
   const j=Math.floor(Math.random()*(i+1));
-  [pool[i],pool[j]]=[pool[j],pool[i]];
+  [eligible[i],eligible[j]]=[eligible[j],eligible[i]];
  }
- const fresh=pool.slice(0,3);
- if(!fresh.length){setSimilarStatus(sourceId,'Aucun nouveau salon : tous les pseudos reçus sont déjà présents dans cette période.');return;}
+ const fresh=eligible.slice(0,3);
+ if(!fresh.length){setSimilarStatus(sourceId,'Aucun nouveau salon disponible : tous les pseudos reçus sont déjà présents dans cette période.');return;}
  if(activeLive>=0)stopLive();
  // Snapshot explicite des lecteurs existants : les recommandations ne doivent jamais
  // remplacer le pseudo source ni les autres pseudos déjà enregistrés.
@@ -323,7 +334,7 @@ function handleSimilarCallback(){
  newIds.forEach(id=>{const tile=document.getElementById('tile'+id);if(anchor&&tile){anchor.after(tile);anchor=tile;}});
  // Charge les aperçus sans passer par load(), qui réécrit toute la liste à chaque appel.
  newIds.forEach(id=>{const name=names[id];if(name){const input=document.getElementById('name'+id);if(input)input.value=name;const label=document.getElementById('label'+id);if(label)label.textContent=name;const open=document.getElementById('open'+id);if(open)open.href=roomUrl(name);startPreview(id,name);}});
- setSimilarStatus(sourceId,fresh.length+' nouveau(x) salon(s) choisi(s) au hasard et ajouté(s) : '+fresh.join(', ')+'. Les lecteurs déjà présents dans cette période ont été conservés.');
+ setSimilarStatus(sourceId,fresh.length+' salon(s) ajouté(s) : '+fresh.join(', ')+'. Les doublons et les salons déjà présents dans cette période ont été écartés. Sélection aléatoire parmi les salons en ligne reçus.');
 }
 function prepareSimilarLink(event,sourceId){
  const debug=document.getElementById('similarDebug');
