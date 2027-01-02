@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v4.23</title>
+<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v4.24</title>
 <style>
 :root{color-scheme:dark;--bg:#101116;--panel:#1b1d25;--line:#303340;--muted:#a7a9b5;--accent:#d9a7ff;--text:#f6f3fa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 12px calc(18px + env(safe-area-inset-bottom))}
@@ -48,7 +48,7 @@ body.no-frames .add-reader-row{margin:8px auto 12px;padding:0 8px}
 .similar-count{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.23 · Sauvegarde iPhone et boutons optimisés avec nombreux lecteurs</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.24 · Chargement des vignettes en trois vagues avec nombreux lecteurs</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger toutes les vignettes</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="backupData">Sauvegarder</button><button class="btn" id="restoreData">Restaurer</button><input id="restoreFile" type="file" accept=".json,application/json" hidden></div></header>
 <section class="discover" id="similarDebugPanel" style="margin-top:12px"><h2>Lancement « Similar »</h2><pre id="similarDebug" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#101116;border:1px solid var(--line);border-radius:9px;padding:12px;margin:8px 0">Appuie sur « + Similaire » dans une vignette pour lancer le raccourci.</pre></section>
@@ -208,6 +208,7 @@ function previewUrl(name){return 'https://jpeg.live.mmcdn.com/stream?room='+enco
 let activeLive=-1;
 const previewNames={};
 const previewTimers={};
+const previewStartTimers={};
 function stopLive(){
  if(activeLive<0)return;
  const old=activeLive, screen=document.getElementById('screen'+old);
@@ -223,9 +224,15 @@ function refreshPreview(i){
  preload.src=url;
 }
 function startPreview(i,name){
- previewNames[i]=name;refreshPreview(i);
+ previewNames[i]=name;
  if(previewTimers[i])clearInterval(previewTimers[i]);
- previewTimers[i]=setInterval(()=>refreshPreview(i),3000);
+ if(previewStartTimers[i])clearTimeout(previewStartTimers[i]);
+ // Décale les lecteurs selon leur position : 1/4/7..., puis 2/5/8..., puis 3/6/9...
+ const delay=(i%3)*1000;
+ previewStartTimers[i]=setTimeout(()=>{
+  refreshPreview(i);
+  previewTimers[i]=setInterval(()=>refreshPreview(i),3000);
+ },delay);
 }
 function startLive(i){
  const input=document.getElementById('name'+i),name=previewNames[i]||(input?clean(input.value):'');
@@ -463,7 +470,7 @@ restoreFile.addEventListener('change',()=>{
  if(file)importBackup(file);
  restoreFile.value='';
 });
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)ids.forEach(i=>{if(previewNames[i]&&activeLive!==i)refreshPreview(i);});});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)ids.forEach(i=>{if(previewNames[i]&&activeLive!==i)setTimeout(()=>refreshPreview(i),(i%3)*1000);});});
 
 // Gestion des périodes horaires personnalisables.
 const periodEditor=document.getElementById('periodEditor');
