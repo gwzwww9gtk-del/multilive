@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v4.18</title>
+<meta name="theme-color" content="#101116"><title>MultiStream — Chaturbate · v4.23</title>
 <style>
 :root{color-scheme:dark;--bg:#101116;--panel:#1b1d25;--line:#303340;--muted:#a7a9b5;--accent:#d9a7ff;--text:#f6f3fa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 12px calc(18px + env(safe-area-inset-bottom))}
@@ -48,7 +48,7 @@ body.no-frames .add-reader-row{margin:8px auto 12px;padding:0 8px}
 .similar-count{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
 </style></head>
 <body>
-<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.20 · Nombre de salons personnalisable</p>
+<header><h1>MultiStream</h1><p>Aperçus actualisés automatiquement. Ajoute autant de lecteurs que tu le souhaites. Un seul direct vidéo à la fois.</p><p class="version">Version 4.23 · Sauvegarde iPhone et boutons optimisés avec nombreux lecteurs</p>
 <div class="notice">Les lecteurs intégrés dépendent des autorisations de Chaturbate et de Chrome / navigateur. Si un salon ne s'affiche pas, utilise « Ouvrir le salon ». Les vidéos peuvent démarrer sans son.</div>
 <div class="toolbar"><button class="btn primary" id="loadAll">Charger toutes les vignettes</button><button class="btn" id="clearAll">Effacer les lecteurs de cette période</button><button class="btn" id="backupData">Sauvegarder</button><button class="btn" id="restoreData">Restaurer</button><input id="restoreFile" type="file" accept=".json,application/json" hidden></div></header>
 <section class="discover" id="similarDebugPanel" style="margin-top:12px"><h2>Lancement « Similar »</h2><pre id="similarDebug" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#101116;border:1px solid var(--line);border-radius:9px;padding:12px;margin:8px 0">Appuie sur « + Similaire » dans une vignette pour lancer le raccourci.</pre></section>
@@ -140,16 +140,37 @@ function save(){
 }
 
 // Sauvegarde portable pour les sessions de navigation privée.
-function exportBackup(){
- save();
- const payload={format:'multistream-backup',version:1,createdAt:new Date().toISOString(),periods};
- const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
- const url=URL.createObjectURL(blob);
- const a=document.createElement('a');
- const stamp=new Date().toISOString().slice(0,10);
- a.href=url;a.download='multistream-sauvegarde-'+stamp+'.json';
- document.body.appendChild(a);a.click();a.remove();
- setTimeout(()=>URL.revokeObjectURL(url),1500);
+async function exportBackup(){
+ try{
+  // Capture l'état courant avant de préparer le fichier exportable.
+  save();
+  const payload={format:'multistream-backup',version:1,createdAt:new Date().toISOString(),periods};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const stamp=new Date().toISOString().slice(0,10);
+  const filename='multistream-sauvegarde-'+stamp+'.json';
+  // Sur iPhone/iPad, proposer la feuille de partage permet notamment
+  // d'enregistrer directement le JSON dans l'app Fichiers.
+  if(navigator.share && navigator.canShare){
+   try{
+    const file=new File([blob],filename,{type:'application/json'});
+    if(navigator.canShare({files:[file]})){
+     await navigator.share({files:[file],title:'Sauvegarde MultiStream'});
+     return;
+    }
+   }catch(error){
+    if(error && error.name==='AbortError')return;
+    console.warn('Partage de sauvegarde indisponible, essai du téléchargement classique.',error);
+   }
+  }
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=filename;a.rel='noopener';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+ }catch(error){
+  console.error('Échec de la sauvegarde MultiStream',error);
+  alert('Impossible de préparer la sauvegarde. Réessaie après quelques secondes.');
+ }
 }
 function importBackup(file){
  const reader=new FileReader();
@@ -397,22 +418,26 @@ window.addEventListener('storage',event=>{
  }catch(error){console.warn('Synchronisation MultiStream impossible',error);}
 });
 document.getElementById('addReader').addEventListener('click',()=>{const id=nextId++;ids.push(id);names[id]='';save();makeTile(id);renumberFlux();document.getElementById('tile'+id).scrollIntoView({behavior:'smooth',block:'center'});});
-// Boutons inférieurs : délégation robuste, indépendante du rendu des lecteurs.
-document.addEventListener('click',event=>{
- const borderButton=event.target.closest('#borderToggle');
- if(borderButton){
-  const enabled=document.body.classList.toggle('no-frames');
-  borderButton.textContent=enabled?'Afficher les bordures':'Masquer les bordures';
-  borderButton.setAttribute('aria-pressed',String(enabled));
-  return;
- }
- const emptyButton=event.target.closest('#removeEmpty');
- if(!emptyButton)return;
+// Boutons inférieurs : écouteurs directs, sans délégation sur document.
+// La suppression retire uniquement les lecteurs vides afin de ne pas reconstruire
+// toutes les vignettes/iframes déjà chargées (coûteux sur iPhone avec beaucoup de flux).
+const borderButton=document.getElementById('borderToggle');
+const emptyButton=document.getElementById('removeEmpty');
+borderButton.addEventListener('click',()=>{
+ const enabled=document.body.classList.toggle('no-frames');
+ borderButton.textContent=enabled?'Afficher les bordures':'Masquer les bordures';
+ borderButton.setAttribute('aria-pressed',String(enabled));
+});
+emptyButton.addEventListener('click',()=>{
  const emptyIds=ids.filter(i=>!clean(names[i]||document.getElementById('name'+i)?.value||''));
  if(!emptyIds.length){emptyButton.textContent='Aucun lecteur vide';setTimeout(()=>{if(emptyButton.isConnected)emptyButton.textContent='Supprimer les lecteurs « Aucun salon »';},1600);return;}
  ids=ids.filter(i=>!emptyIds.includes(i));
- emptyIds.forEach(i=>{delete names[i];delete ages[i];delete previewNames[i];});
- save();renderGrid();
+ emptyIds.forEach(i=>{
+  const tile=document.getElementById('tile'+i);
+  if(tile)tile.remove();
+  delete names[i];delete ages[i];delete previewNames[i];
+ });
+ save();renumberFlux();
  emptyButton.textContent=emptyIds.length+' lecteur(s) supprimé(s)';
  setTimeout(()=>{if(emptyButton.isConnected)emptyButton.textContent='Supprimer les lecteurs « Aucun salon »';},1800);
 });
